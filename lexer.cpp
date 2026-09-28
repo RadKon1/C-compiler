@@ -1,0 +1,95 @@
+#include "lexer.hpp"
+#include <stdexcept>
+#include <iostream>
+
+Lexer::Lexer(const char *src) noexcept : start_tok(src), current_tok(src), line_number(0), line_start(src) {};
+void Lexer::add_token(Token type, std::string value) {
+    tokens.push_back(TokenData(type, value, Location(line_number, current_tok - line_start)));
+}
+
+void Lexer::handle_identifier() {
+    const char *str_start = current_tok;
+    while (isalnum(*current_tok) || *current_tok == '_') current_tok++;
+
+    std::string result = std::string(str_start, current_tok);
+    if (result == "int" || result == "void") {
+        add_token(Token::tok_type, result);
+    } else if (result == "return") {
+        add_token(Token::tok_ret, result);
+    } else {
+        add_token(Token::tok_identifier, result);
+    }
+}
+
+void Lexer::print_tokens() {
+    for (auto token : tokens) {
+        std::cout << to_string(token.token_type) << std::endl;
+    }
+}
+void Lexer::lex() {
+    while (*current_tok != '\0') {
+        switch (*current_tok) {
+            case ' ':
+                break;
+            case '(':
+                add_token(Token::tok_lparen, "(");
+                break;
+            case ')':
+                add_token(Token::tok_rparen, ")");
+                break;
+            case '{':
+                add_token(Token::tok_lbrace, "{");
+                break;
+            case '}':
+                add_token(Token::tok_rbrace, "}");
+                break;
+            case ';':
+                add_token(Token::tok_semicolon, ";");
+                break;
+            case '\n':
+                line_number++;
+                line_start = current_tok+1;
+                break;
+            default:
+                // here for now I need to tackle 3 things
+                // 1 -> type meaning int in this case or void etc.
+                // 2 -> identifier
+                // 3 -> constant
+                // 4 -> keyword such as int
+                if (isdigit(*current_tok)) {
+                    const char *str_start = current_tok;
+                    while (isdigit(*current_tok)) ++current_tok;
+                    switch (*current_tok) {
+                        case ' ':
+                            add_token(Token::tok_constant, std::string(str_start, current_tok));
+                            break;
+                        case '\0':
+                            add_token(Token::tok_constant, std::string(str_start, current_tok));
+                            continue;
+                        case ')':
+                            add_token(Token::tok_constant, std::string(str_start, current_tok));
+                            continue;
+                        case ';':
+                            add_token(Token::tok_constant, std::string(str_start, current_tok));
+                            continue;
+                        case '\n':
+                            add_token(Token::tok_constant, std::string(str_start, current_tok));
+                            continue;
+                        default:
+                            std::cout << "token that caused the error: " << *current_tok << std::endl;
+                            throw std::logic_error("error: unknown token");
+
+                            return;
+                    }
+                } else if (isalpha(*current_tok) || *current_tok == '_') {
+                    handle_identifier();
+                    continue;
+                } else {
+                    std::cout << "token that caused the error: " << *current_tok << std::endl;
+                    throw std::logic_error("error: unknown token");
+                    return;
+                }
+        }
+        current_tok++;
+    }
+}
