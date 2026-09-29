@@ -87,12 +87,6 @@ int main(int argc, char *argv[]) {
     // codegen
 
 
-    // std::string assembly_file = "";
-    // if (argc >= 3) {
-    //     output_file = argv[3];
-    // } else {
-    //     output_file = "output_filename";
-    // }
     // system_command = "gcc " + assembly_file + "-o" + output_file;
     status = std::system("rm preprocessed_file.i");
     // status = std::system(system_command.c_str());
