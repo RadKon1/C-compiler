@@ -39,15 +39,20 @@ struct Program {
 // now we will write a recursive descent parser (RDP)
 
 
-// for each non-terminal symbol I need to write a parse function.
-// here are function I need to write:
-// program, function, statement, exp, identifier, int
+class Parser {
+    private:
+        const std::vector<TokenData>& m_tokens;
+        size_t cursor = 0;
+        const TokenData& current() const;
+        const TokenData& advance();
+        const TokenData& expect(Token expected);
 
-void expect(Token expected, Token token);
-
-ConstIntLiteralExpr parse_int_expr(const std::vector<TokenData>& tokens, size_t& cursor);
-Expr parse_expression(const std::vector<TokenData>& tokens, size_t& cursor);
-Statement parse_statement(const std::vector<TokenData>&tokens, size_t& cursor);
-Identifier parse_identifier(const std::vector<TokenData>& tokens, size_t& cursor);
-FunctionDefinition parse_function(const std::vector<TokenData>& tokens, size_t& cursor);
-Program parse_program(const std::vector<TokenData>& tokens);
+        ConstIntLiteralExpr parse_int_expr();
+        Expr parse_expression();
+        Statement parse_statement();
+        Identifier parse_identifier();
+        FunctionDefinition parse_function();
+    public:
+        explicit Parser(const std::vector<TokenData>& tokens) : m_tokens(tokens) {}
+        Program parse_program();
+};

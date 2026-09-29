@@ -1,81 +1,66 @@
 #include "parser.hpp"
 
-void expect(Token expected, Token token) {
-    assert(expected == token);
+const TokenData& Parser::current() const {
+    return m_tokens[cursor];
+}
+const TokenData& Parser::advance() {
+    return m_tokens[cursor++];
+}
+const TokenData& Parser::expect(Token expected) {
+    assert(current().token_type == expected);
+    return advance();
 }
 
-
-const Token& current_token(const std::vector<TokenData>& tokens, size_t cursor) {
-    return tokens[cursor].token_type;
+ConstIntLiteralExpr Parser::parse_int_expr() {
+    TokenData expected_token = expect(Token::tok_constant);
+    return ConstIntLiteralExpr{ .val = std::stoi(expected_token.val) };
 }
 
-
-
-ConstIntLiteralExpr parse_int_expr(const std::vector<TokenData>& tokens, size_t& cursor) {
-    expect(Token::tok_constant, current_token(tokens, cursor)); // warto też sprawdzić typ tokenu!
-    ConstIntLiteralExpr result{ .val = std::stoi(tokens[cursor].val) };
-    cursor++; // przesunięcie kursora
-    return result;
-}
-
-Expr parse_expression(const std::vector<TokenData>& tokens, size_t& cursor) {
-    ConstIntLiteralExpr int_expr = parse_int_expr(tokens, cursor);
+Expr Parser::parse_expression() {
+    ConstIntLiteralExpr int_expr = parse_int_expr();
     return Expr{int_expr};
 }
 
-Statement parse_statement(const std::vector<TokenData>& tokens, size_t& cursor) {
-    expect(Token::tok_ret, current_token(tokens, cursor));
-    cursor++;
+Statement Parser::parse_statement() {
+    expect(Token::tok_ret);
 
-    Expr expr = parse_expression(tokens, cursor);
+    Expr expr = parse_expression();
 
-    expect(Token::tok_semicolon, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_semicolon);
 
     return Statement{ReturnStatement{ .return_expr = expr }};
 }
 
-Identifier parse_identifier(const std::vector<TokenData>& tokens, size_t& cursor) {
-    expect(Token::tok_identifier, current_token(tokens, cursor));
-    Identifier result{ .val = tokens[cursor].val };
-    cursor++;
-
-    return result;
+Identifier Parser::parse_identifier() {
+    TokenData expected_token = expect(Token::tok_identifier);
+    return Identifier{ .val = expected_token.val };
 }
 
 
-FunctionDefinition parse_function(const std::vector<TokenData>& tokens, size_t& cursor) {
-    expect(Token::tok_type, current_token(tokens, cursor));
-    cursor++;
+FunctionDefinition Parser::parse_function() {
+    expect(Token::tok_type);
 
-    expect(Token::tok_identifier, current_token(tokens, cursor));
-    Identifier ident = parse_identifier(tokens, cursor);
+    Identifier ident = parse_identifier();
 
-    expect(Token::tok_lparen, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_lparen);
 
     // here normally it would be arguments but for now only void
-    expect(Token::tok_type, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_type);
 
-    expect(Token::tok_rparen, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_rparen);
 
-    expect(Token::tok_lbrace, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_lbrace);
 
-    Statement statement = parse_statement(tokens, cursor);
+    Statement statement = parse_statement();
 
-    expect(Token::tok_rbrace, current_token(tokens, cursor));
-    cursor++;
+    expect(Token::tok_rbrace);
 
     return FunctionDefinition{ .function_name = ident, .function_body = statement };
 }
 
-Program parse_program(const std::vector<TokenData>& tokens) {
-    size_t cursor = 0;
-    FunctionDefinition func = parse_function(tokens, cursor);
+Program Parser::parse_program() {
+    FunctionDefinition func = parse_function();
 
-    assert(cursor == tokens.size());
+    assert(cursor == m_tokens.size());
     return Program{func};
 }
