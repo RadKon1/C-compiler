@@ -26,7 +26,7 @@ void Lexer::print_tokens() {
         std::cout << to_string(token.token_type) << std::endl;
     }
 }
-void Lexer::lex() {
+std::vector<TokenData> Lexer::lex() {
     while (*current_tok != '\0') {
         switch (*current_tok) {
             case ' ':
@@ -79,7 +79,7 @@ void Lexer::lex() {
                             std::cout << "token that caused the error: " << *current_tok << std::endl;
                             throw std::logic_error("error: unknown token");
 
-                            return;
+                            return tokens;
                     }
                 } else if (isalpha(*current_tok) || *current_tok == '_') {
                     handle_identifier();
@@ -87,9 +87,10 @@ void Lexer::lex() {
                 } else {
                     std::cout << "token that caused the error: " << *current_tok << std::endl;
                     throw std::logic_error("error: unknown token");
-                    return;
+                    return tokens;
                 }
         }
         current_tok++;
     }
+    return tokens;
 }

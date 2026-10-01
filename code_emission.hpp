@@ -1,0 +1,16 @@
+#pragma once
+#include "assembly_constructs.hpp"
+
+using namespace assembly_gen;
+namespace code_emission {
+class CodeEmitter {
+    private:
+        std::string program_str;
+        std::string emit_function(const Function& func);
+        std::string emit_instruction(const Instruction& instruction);
+        std::string emit_operand(const Operand& operand);
+
+    public:
+        std::string emit_program(const assembly_gen::Program& program);
+};
+}

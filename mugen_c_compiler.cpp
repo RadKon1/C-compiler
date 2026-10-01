@@ -4,7 +4,13 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include "assembly_constructs.hpp"
 #include "lexer.hpp"
+#include "parser.hpp"
+#include "code_emission.hpp"
+
+using namespace parser;
+using namespace code_emission;
 
 enum class CompilationStep {
     Lex,
@@ -75,13 +81,29 @@ int main(int argc, char *argv[]) {
 
 
     Lexer lexer(source_code.c_str());
-    lexer.lex();
+    std::vector<TokenData> tokens = lexer.lex();
     lexer.print_tokens();
 
 
     // parsing
 
+    Parser parser(tokens);
+    parser::Program parser_prog = parser.parse_program();
 
+    AssemblyGen asm_gen;
+    assembly_gen::Program asm_prog = asm_gen.generate_program(parser_prog);
+
+    code_emission::CodeEmitter emitter;
+    std::string program_str = emitter.emit_program(asm_prog);
+
+    std::ofstream dst_file(output_file);
+
+    if (!dst_file.is_open()) {
+        std::cerr << "error: unable to open destination file: " << output_file << std::endl;
+        return 1;
+    }
+
+    dst_file << program_str;
 
 
     // codegen

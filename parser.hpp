@@ -1,9 +1,10 @@
+#pragma once
 #include <variant>
 #include <string>
 #include <cassert>
 #include "lexer.hpp"
 
-// shit for abstract syntax tree (AST)
+namespace parser {
 
 struct ConstIntLiteralExpr;
 
@@ -56,3 +57,5 @@ class Parser {
         explicit Parser(const std::vector<TokenData>& tokens) : m_tokens(tokens) {}
         Program parse_program();
 };
+
+}

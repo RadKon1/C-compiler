@@ -1,5 +1,7 @@
 #include "parser.hpp"
 
+using namespace parser;
+
 const TokenData& Parser::current() const {
     return m_tokens[cursor];
 }

@@ -17,4 +17,7 @@ add_executable(
   mugen_c_compiler
   lexer.cpp
   mugen_c_compiler.cpp
+  parser.cpp
+  assembly_constructs.cpp
+  code_emission.cpp
 )

@@ -52,7 +52,7 @@ class Lexer {
     void handle_identifier();
     public:
     explicit Lexer(const char *src) noexcept;
-    void lex();
+    std::vector<TokenData> lex();
     void add_token(Token type, std::string value);
     void print_tokens();
 };
