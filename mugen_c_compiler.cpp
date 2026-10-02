@@ -24,6 +24,7 @@ int main(int argc, char *argv[]) {
         return -1;
     }
     std::string input_file;
+    std::string assembly_file = "asm_file.s";
     std::string output_file = "default_output_file";
     std::string preprocessed_file = "preprocessed_file.i";
     CompilationStep compilation_step;
@@ -80,10 +81,10 @@ int main(int argc, char *argv[]) {
     std::string source_code = buffer.str();
 
 
+
+    // lexer
     Lexer lexer(source_code.c_str());
     std::vector<TokenData> tokens = lexer.lex();
-    lexer.print_tokens();
-
 
     // parsing
 
@@ -96,20 +97,22 @@ int main(int argc, char *argv[]) {
     code_emission::CodeEmitter emitter;
     std::string program_str = emitter.emit_program(asm_prog);
 
-    std::ofstream dst_file(output_file);
+    std::ofstream asm_file(assembly_file);
 
-    if (!dst_file.is_open()) {
+    if (!asm_file.is_open()) {
         std::cerr << "error: unable to open destination file: " << output_file << std::endl;
         return 1;
     }
 
-    dst_file << program_str;
+    asm_file << program_str;
+    asm_file.close();
 
 
     // codegen
 
 
-    // system_command = "gcc " + assembly_file + "-o" + output_file;
+    system_command = "gcc -arch x86_64 " + assembly_file + " -o " + output_file;
+    status = std::system(system_command.c_str());
     status = std::system("rm preprocessed_file.i");
     // status = std::system(system_command.c_str());
 

@@ -15,9 +15,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_executable(
   mugen_c_compiler
-  lexer.cpp
+  src/lexer.cpp
   mugen_c_compiler.cpp
-  parser.cpp
-  assembly_constructs.cpp
-  code_emission.cpp
+  src/parser.cpp
+  src/assembly_constructs.cpp
+  src/code_emission.cpp
 )
+
+target_include_directories(mugen_c_compiler PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

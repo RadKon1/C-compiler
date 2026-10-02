@@ -2,6 +2,7 @@
 #include <stdexcept>
 #include <iostream>
 
+
 Lexer::Lexer(const char *src) noexcept : start_tok(src), current_tok(src), line_number(0), line_start(src) {};
 void Lexer::add_token(Token type, std::string value) {
     tokens.push_back(TokenData(type, value, Location(line_number, current_tok - line_start)));

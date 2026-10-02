@@ -1,4 +1,7 @@
+#include <iostream>
 #include "parser.hpp"
+
+constexpr bool DEBUG = false;
 
 using namespace parser;
 
@@ -9,6 +12,10 @@ const TokenData& Parser::advance() {
     return m_tokens[cursor++];
 }
 const TokenData& Parser::expect(Token expected) {
+    // for debug purposes...
+    if (DEBUG) {
+        std::cout << "current: " << static_cast<int>(current().token_type) << ", expected: " << static_cast<int>(expected) << std::endl;
+    }
     assert(current().token_type == expected);
     return advance();
 }
