@@ -27,7 +27,7 @@ int main(int argc, char *argv[]) {
     std::string assembly_file = "asm_file.s";
     std::string output_file = "default_output_file";
     std::string preprocessed_file = "preprocessed_file.i";
-    CompilationStep compilation_step;
+    CompilationStep compilation_step = CompilationStep::Codegen;
 
 
     for (int i = 1; i < argc; ++i) {
@@ -86,10 +86,20 @@ int main(int argc, char *argv[]) {
     Lexer lexer(source_code.c_str());
     std::vector<TokenData> tokens = lexer.lex();
 
+    if (compilation_step == CompilationStep::Lex) {
+        return 0;
+    }
+
     // parsing
 
     Parser parser(tokens);
     parser::Program parser_prog = parser.parse_program();
+
+    if (compilation_step == CompilationStep::Parse) {
+        return 0;
+    }
+
+    // codegen
 
     AssemblyGen asm_gen;
     assembly_gen::Program asm_prog = asm_gen.generate_program(parser_prog);
@@ -113,8 +123,6 @@ int main(int argc, char *argv[]) {
 
     system_command = "gcc -arch x86_64 " + assembly_file + " -o " + output_file;
     status = std::system(system_command.c_str());
-    status = std::system("rm preprocessed_file.i");
-    // status = std::system(system_command.c_str());
 
     return 0;
 }
