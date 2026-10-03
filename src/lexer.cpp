@@ -3,6 +3,10 @@
 #include <iostream>
 
 
+bool is_unary_token(Token token) {
+    return (token == Token::tok_tilde || token == Token::tok_hyphen);
+}
+
 Lexer::Lexer(const char *src) noexcept : start_tok(src), current_tok(src), line_number(0), line_start(src) {};
 void Lexer::add_token(Token type, std::string value) {
     tokens.push_back(TokenData(type, value, Location(line_number, current_tok - line_start)));
@@ -47,6 +51,20 @@ std::vector<TokenData> Lexer::lex() {
             case ';':
                 add_token(Token::tok_semicolon, ";");
                 break;
+            case '~':
+                add_token(Token::tok_tilde, "~");
+                break;
+            case '-': {
+                if (*(current_tok + 1) == '-') {
+                    add_token(Token::tok_double_hyphen, "--");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_hyphen, "-");
+                }
+                break;
+            }
+
+
             case '\n':
                 line_number++;
                 line_start = current_tok+1;

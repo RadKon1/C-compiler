@@ -1,5 +1,7 @@
 #include <iostream>
 #include "parser.hpp"
+#include "lexer.hpp"
+#include <memory>
 
 constexpr bool DEBUG = false;
 
@@ -20,14 +22,46 @@ const TokenData& Parser::expect(Token expected) {
     return advance();
 }
 
+
 ConstIntLiteralExpr Parser::parse_int_expr() {
     TokenData expected_token = expect(Token::tok_constant);
     return ConstIntLiteralExpr{ .val = std::stoi(expected_token.val) };
 }
 
+UnaryOp Parser::parse_unary_op() {
+    switch (current().token_type) {
+        case Token::tok_tilde:
+            expect(Token::tok_tilde);
+            return UnaryOp::Complement;
+        case Token::tok_hyphen:
+            expect(Token::tok_hyphen);
+            return UnaryOp::Negate;
+        default:
+            // dont' know how to handle it xD
+            assert(false);
+    }
+}
+
+UnaryExpr Parser::parse_unary_expr() {
+    UnaryOp un_op = parse_unary_op();
+    return UnaryExpr{ .op = un_op, .expr = std::make_unique<Expr>(parse_expression()) };
+}
+
 Expr Parser::parse_expression() {
-    ConstIntLiteralExpr int_expr = parse_int_expr();
-    return Expr{int_expr};
+    if (current().token_type == Token::tok_lparen) {
+        expect(Token::tok_lparen);
+        Expr expression = parse_expression();
+        expect(Token::tok_rparen);
+        return expression;
+    } else if (is_unary_token(current().token_type)) {
+        return parse_unary_expr();
+    } else if (current().token_type == Token::tok_constant) {
+        return parse_int_expr();
+    } else {
+        // later on add line shit
+        std::cerr << "Syntax error: " << std::endl;
+        assert(false);
+    }
 }
 
 Statement Parser::parse_statement() {
@@ -37,7 +71,7 @@ Statement Parser::parse_statement() {
 
     expect(Token::tok_semicolon);
 
-    return Statement{ReturnStatement{ .return_expr = expr }};
+    return Statement{ReturnStatement{ .return_expr = std::move(expr) }};
 }
 
 Identifier Parser::parse_identifier() {
@@ -64,12 +98,12 @@ FunctionDefinition Parser::parse_function() {
 
     expect(Token::tok_rbrace);
 
-    return FunctionDefinition{ .function_name = ident, .function_body = statement };
+    return FunctionDefinition{ .function_name = ident, .function_body = std::move(statement) };
 }
 
 Program Parser::parse_program() {
     FunctionDefinition func = parse_function();
 
     assert(cursor == m_tokens.size());
-    return Program{func};
+    return Program { .func = std::move(func) };
 }

@@ -12,19 +12,27 @@ enum class Token {
     tok_ret,
     tok_constant,
     tok_semicolon,
+    tok_tilde,
+    tok_hyphen,
+    tok_double_hyphen,
 };
+
+bool is_unary_token(Token token);
 
 constexpr std::string_view to_string(Token token) noexcept {
     switch (token) {
-        case Token::tok_type:       return "tok_type";
-        case Token::tok_identifier: return "tok_identifier";
-        case Token::tok_lparen:     return "tok_lparen";
-        case Token::tok_rparen:     return "tok_rparen";
-        case Token::tok_lbrace:     return "tok_lbrace";
-        case Token::tok_rbrace:     return "tok_rbrace";
-        case Token::tok_ret:        return "tok_ret";
-        case Token::tok_constant:   return "tok_constant";
-        case Token::tok_semicolon:  return "tok_semicolon";
+        case Token::tok_type:              return "tok_type";
+        case Token::tok_identifier:        return "tok_identifier";
+        case Token::tok_lparen:            return "tok_lparen";
+        case Token::tok_rparen:            return "tok_rparen";
+        case Token::tok_lbrace:            return "tok_lbrace";
+        case Token::tok_rbrace:            return "tok_rbrace";
+        case Token::tok_ret:               return "tok_ret";
+        case Token::tok_constant:          return "tok_constant";
+        case Token::tok_semicolon:         return "tok_semicolon";
+        case Token::tok_tilde:             return "tok_tilde";
+        case Token::tok_hyphen:            return "tok_hyphen";
+        case Token::tok_double_hyphen:     return "tok_double_hyphen";
     }
     return "unknown_token";
 }

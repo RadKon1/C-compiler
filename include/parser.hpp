@@ -2,19 +2,29 @@
 #include <variant>
 #include <string>
 #include <cassert>
+#include <memory>
 #include "lexer.hpp"
 
 namespace parser {
 
-struct ConstIntLiteralExpr;
+enum class UnaryOp {
+    Complement,
+    Negate,
+};
 
-using Expr = std::variant<ConstIntLiteralExpr>;
+struct ConstIntLiteralExpr;
+struct UnaryExpr;
+
+using Expr = std::variant<ConstIntLiteralExpr, UnaryExpr>;
 
 struct ConstIntLiteralExpr {
     int val;
 };
 
-
+struct UnaryExpr {
+    UnaryOp op;
+    std::unique_ptr<Expr> expr;
+};
 
 struct ReturnStatement {
     Expr return_expr;
@@ -49,6 +59,8 @@ class Parser {
         const TokenData& expect(Token expected);
 
         ConstIntLiteralExpr parse_int_expr();
+        UnaryOp parse_unary_op();
+        UnaryExpr parse_unary_expr();
         Expr parse_expression();
         Statement parse_statement();
         Identifier parse_identifier();

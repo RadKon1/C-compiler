@@ -85,6 +85,7 @@ int main(int argc, char *argv[]) {
     // lexer
     Lexer lexer(source_code.c_str());
     std::vector<TokenData> tokens = lexer.lex();
+    lexer.print_tokens();
 
     if (compilation_step == CompilationStep::Lex) {
         return 0;
