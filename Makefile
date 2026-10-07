@@ -22,6 +22,10 @@ lex: build
 parse: build
 	@./$(TARGET_EXEC) --parse $(TEST_FILE)
 
+# uruchomienie tacky
+tacky: build
+	@./$(TARGET_EXEC) --tacky $(TEST_FILE)
+
 # Uruchomienie tylko generowania kodu
 codegen: build
 	@./$(TARGET_EXEC) --codegen $(TEST_FILE)
