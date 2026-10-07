@@ -7,6 +7,7 @@
 #include "assembly_constructs.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
+#include "tacky.hpp"
 #include "code_emission.hpp"
 
 using namespace parser;
@@ -15,6 +16,7 @@ using namespace code_emission;
 enum class CompilationStep {
     Lex,
     Parse,
+    Tacky,
     Codegen,
 };
 
@@ -40,6 +42,8 @@ int main(int argc, char *argv[]) {
         }
         else if (arg == "--codegen") {
             compilation_step = CompilationStep::Codegen;
+        } else if (arg == "--tacky") {
+            compilation_step = CompilationStep::Tacky;
         }
         else if (arg == "-o") {
             if (i + 1 < argc) {
@@ -97,6 +101,15 @@ int main(int argc, char *argv[]) {
     parser::Program parser_prog = parser.parse_program();
 
     if (compilation_step == CompilationStep::Parse) {
+        return 0;
+    }
+
+    // tacky
+
+    tacky::TackyGenerator tacky_gen;
+    tacky_gen.emit_tacky(parser_prog);
+
+    if (compilation_step == CompilationStep::Tacky) {
         return 0;
     }
 
