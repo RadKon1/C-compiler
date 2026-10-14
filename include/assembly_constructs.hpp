@@ -5,6 +5,11 @@
 
 namespace assembly_gen {
 
+enum class UnaryOp {
+    Neg,
+    Not,
+};
+
 using Identifier = parser::Identifier;
 
 struct ImmediateValue {
@@ -14,10 +19,21 @@ struct ImmediateValue {
 };
 
 enum class Register {
-    EAX,
+    AX,
+    R10,
 };
 
-using Operand = std::variant<ImmediateValue, Register>;
+
+// not sure whether these are good but for now they will have to do.
+struct Pseudo {
+    Identifier id;
+};
+
+struct Stack {
+    int value;
+};
+
+using Operand = std::variant<ImmediateValue, Register, Pseudo, Stack>;
 
 
 
@@ -25,8 +41,13 @@ struct MovInstruction {
     Operand src;
     Operand dst;
 };
+struct UnaryInstruction {
+    UnaryOp op;
+    Operand operand;
+};
+
 struct RetInstruction {};
-using Instruction = std::variant<MovInstruction, RetInstruction>;
+using Instruction = std::variant<MovInstruction, RetInstruction, UnaryInstruction>;
 
 
 
