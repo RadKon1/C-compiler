@@ -12,6 +12,7 @@
 
 using namespace parser;
 using namespace code_emission;
+using namespace tacky;
 
 enum class CompilationStep {
     Lex,
