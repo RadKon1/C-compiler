@@ -14,7 +14,7 @@ std::string CodeEmitter::emit_operand(const Operand& operand) {
     else if (std::holds_alternative<Register>(operand)) {
         const Register& reg = std::get<Register>(operand);
         switch (reg) {
-            case Register::EAX:
+            case Register::AX:
                 return "%eax";
         }
     }

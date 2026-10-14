@@ -1,7 +1,9 @@
 #pragma once
 #include <variant>
 #include <vector>
+#include <unordered_map>
 #include "parser.hpp"
+#include "tacky.hpp"
 
 namespace assembly_gen {
 
@@ -46,8 +48,13 @@ struct UnaryInstruction {
     Operand operand;
 };
 
+struct AllocateStackInstruction {
+    int value;
+};
+
 struct RetInstruction {};
-using Instruction = std::variant<MovInstruction, RetInstruction, UnaryInstruction>;
+
+using Instruction = std::variant<MovInstruction, RetInstruction, UnaryInstruction, AllocateStackInstruction>;
 
 
 
@@ -63,13 +70,21 @@ struct Program {
 
 class AssemblyGen {
     private:
-        std::vector<Instruction> m_instructions;
+        std::unordered_map<std::string, int> identifier_to_offset_map;
+        int stack_offset_counter;
 
-        void emit(Instruction instr);
-        Function generate_func(const parser::FunctionDefinition& func_def);
+        void replace_pseudoregisters(std::vector<Instruction>& asm_instructions);
+        void replace_operand(Operand& operand);
+        void fix_mov_instructions(std::vector<Instruction>& asm_instructions);
+
+        Operand generate_operands(const tacky::Value& value);
+        UnaryOp generate_asm_arithmetic_operators(const parser::UnaryOp& un_op);
+        void generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions);
         void generate_instructions(const parser::Statement& ast_instruction);
+        Function generate_func(const tacky::FunctionDefinition& func_def);
+
     public:
-        Program generate_program(const parser::Program& ast_prog);
+        Program generate_program(const tacky::TackyProgram& program);
 };
 
 }
