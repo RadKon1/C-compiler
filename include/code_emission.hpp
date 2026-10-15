@@ -6,6 +6,7 @@ namespace code_emission {
 class CodeEmitter {
     private:
         std::string program_str;
+        std::string emit_unary(const UnaryOp& unary_op);
         std::string emit_function(const Function& func);
         std::string emit_instruction(const Instruction& instruction);
         std::string emit_operand(const Operand& operand);

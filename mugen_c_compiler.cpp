@@ -90,7 +90,6 @@ int main(int argc, char *argv[]) {
     // lexer
     Lexer lexer(source_code.c_str());
     std::vector<TokenData> tokens = lexer.lex();
-    lexer.print_tokens();
 
     if (compilation_step == CompilationStep::Lex) {
         return 0;
@@ -108,7 +107,7 @@ int main(int argc, char *argv[]) {
     // tacky
 
     tacky::TackyGenerator tacky_gen;
-    tacky_gen.emit_tacky(parser_prog);
+    auto tacky_program = tacky_gen.emit_tacky(parser_prog);
 
     if (compilation_step == CompilationStep::Tacky) {
         return 0;
@@ -117,7 +116,7 @@ int main(int argc, char *argv[]) {
     // codegen
 
     AssemblyGen asm_gen;
-    assembly_gen::Program asm_prog = asm_gen.generate_program(parser_prog);
+    assembly_gen::Program asm_prog = asm_gen.generate_program(tacky_program);
 
     code_emission::CodeEmitter emitter;
     std::string program_str = emitter.emit_program(asm_prog);
