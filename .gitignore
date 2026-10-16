@@ -4,3 +4,4 @@ test_files/*
 /writing-a-c-compiler-tests
 asm_file.s
 default_output_file
+compile_commands.json
