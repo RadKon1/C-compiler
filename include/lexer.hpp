@@ -38,6 +38,12 @@ constexpr std::string_view to_string(Token token) noexcept {
         case Token::tok_tilde:             return "tok_tilde";
         case Token::tok_hyphen:            return "tok_hyphen";
         case Token::tok_double_hyphen:     return "tok_double_hyphen";
+        case Token::tok_plus:              return "tok_plus";
+        case Token::tok_double_plus:       return "tok_double_plus";
+        case Token::tok_asterisk:          return "tok_asterisk";
+        case Token::tok_forw_slash:        return "tok_forw_slash";
+        case Token::tok_percent_sign:      return "tok_percent_sign";
+
     }
     return "unknown_token";
 }

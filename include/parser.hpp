@@ -12,10 +12,22 @@ enum class UnaryOp {
     Negate,
 };
 
+enum class BinaryOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+};
+
+using PrecedenceLevel = int;
+
 struct ConstIntLiteralExpr;
 struct UnaryExpr;
+struct BinaryExpr;
 
-using Expr = std::variant<ConstIntLiteralExpr, UnaryExpr>;
+
+using Expr = std::variant<ConstIntLiteralExpr, UnaryExpr, BinaryExpr>;
 
 struct ConstIntLiteralExpr {
     int val;
@@ -24,6 +36,12 @@ struct ConstIntLiteralExpr {
 struct UnaryExpr {
     UnaryOp op;
     std::unique_ptr<Expr> expr;
+};
+
+struct BinaryExpr {
+    BinaryOp op;
+    std::unique_ptr<Expr> expr_l;
+    std::unique_ptr<Expr> expr_r;
 };
 
 struct ReturnStatement {
@@ -58,10 +76,14 @@ class Parser {
         const TokenData& advance();
         const TokenData& expect(Token expected);
 
+        PrecedenceLevel precedence(Token token);
+
         ConstIntLiteralExpr parse_int_expr();
         UnaryOp parse_unary_op();
+        BinaryOp parse_binary_op();
         UnaryExpr parse_unary_expr();
-        Expr parse_expression();
+        Expr parse_expression(PrecedenceLevel min_precedence);
+        Expr parse_factor();
         Statement parse_statement();
         Identifier parse_identifier();
         FunctionDefinition parse_function();

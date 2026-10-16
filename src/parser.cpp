@@ -22,6 +22,29 @@ const TokenData& Parser::expect(Token expected) {
     return advance();
 }
 
+PrecedenceLevel Parser::precedence(Token token) {
+    switch (token) {
+        case Token::tok_plus:
+            return 45;
+        case Token::tok_hyphen:
+            return 45;
+        case Token::tok_asterisk:
+            return 50;
+        case Token::tok_forw_slash:
+            return 50;
+        case Token::tok_percent_sign:
+            return 50;
+        default:
+            assert(false && "token is not a binary operator");
+            std::unreachable();
+    }
+}
+
+bool is_binary_op(Token token) {
+    return token == Token::tok_plus || token == Token::tok_hyphen ||
+            token == Token::tok_forw_slash || token == Token::tok_percent_sign ||
+            token == Token::tok_asterisk;
+}
 
 ConstIntLiteralExpr Parser::parse_int_expr() {
     TokenData expected_token = expect(Token::tok_constant);
@@ -37,37 +60,77 @@ UnaryOp Parser::parse_unary_op() {
             expect(Token::tok_hyphen);
             return UnaryOp::Negate;
         default:
-            // dont' know how to handle it xD
-            assert(false);
+           assert(false && "Unary token not possible");
+            std::unreachable();
     }
 }
 
-UnaryExpr Parser::parse_unary_expr() {
-    UnaryOp un_op = parse_unary_op();
-    return UnaryExpr{ .op = un_op, .expr = std::make_unique<Expr>(parse_expression()) };
+BinaryOp Parser::parse_binary_op() {
+    switch (current().token_type) {
+        case Token::tok_plus:
+            expect(Token::tok_plus);
+            return BinaryOp::Add;
+        case Token::tok_hyphen:
+            expect(Token::tok_hyphen);
+            return BinaryOp::Subtract;
+        case Token::tok_asterisk:
+            expect(Token::tok_asterisk);
+            return BinaryOp::Multiply;
+        case Token::tok_forw_slash:
+            expect(Token::tok_forw_slash);
+            return BinaryOp::Divide;
+        case Token::tok_percent_sign:
+            expect(Token::tok_percent_sign);
+            return BinaryOp::Remainder;
+        default:
+            assert(false && "Binary token not possible");
+            std::unreachable();
+    }
 }
 
-Expr Parser::parse_expression() {
-    if (current().token_type == Token::tok_lparen) {
-        expect(Token::tok_lparen);
-        Expr expression = parse_expression();
-        expect(Token::tok_rparen);
-        return expression;
+
+
+UnaryExpr Parser::parse_unary_expr() {
+    UnaryOp un_op = parse_unary_op();
+    return UnaryExpr{ .op = un_op, .expr = std::make_unique<Expr>(parse_factor()) };
+}
+
+Expr Parser::parse_expression(PrecedenceLevel min_precedence) {
+    Expr left = parse_factor();
+    while ((is_binary_op(current().token_type) &&
+        (precedence(current().token_type) >= min_precedence))) {
+        PrecedenceLevel prec = precedence(current().token_type);
+        BinaryOp bin_op = parse_binary_op();
+        Expr right = parse_expression(prec + 1);
+        left = BinaryExpr{ .op = bin_op,
+            .expr_l = std::make_unique<Expr>(std::move(left)),
+            .expr_r = std::make_unique<Expr>(std::move(right))
+        };
+    }
+    return left;
+}
+
+Expr Parser::parse_factor() {
+    if (current().token_type == Token::tok_constant) {
+        return parse_int_expr();
     } else if (is_unary_token(current().token_type)) {
         return parse_unary_expr();
-    } else if (current().token_type == Token::tok_constant) {
-        return parse_int_expr();
+    } else if (current().token_type == Token::tok_lparen) {
+        expect(Token::tok_lparen);
+        Expr expression = parse_expression(0);
+        expect(Token::tok_rparen);
+        return expression;
     } else {
-        // later on add line shit
         std::cerr << "Syntax error: " << std::endl;
         assert(false);
+        std::unreachable();
     }
 }
 
 Statement Parser::parse_statement() {
     expect(Token::tok_ret);
 
-    Expr expr = parse_expression();
+    Expr expr = parse_expression(0);
 
     expect(Token::tok_semicolon);
 

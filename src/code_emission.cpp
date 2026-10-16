@@ -1,6 +1,5 @@
 #include "code_emission.hpp"
 #include "assembly_constructs.hpp"
-#include <iterator>
 #include <string>
 #include <utility>
 #include <variant>
