@@ -15,6 +15,11 @@ enum class Token {
     tok_tilde,
     tok_hyphen,
     tok_double_hyphen,
+    tok_plus,
+    tok_double_plus,
+    tok_asterisk,
+    tok_forw_slash,
+    tok_percent_sign,
 };
 
 bool is_unary_token(Token token);

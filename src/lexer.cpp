@@ -63,8 +63,24 @@ std::vector<TokenData> Lexer::lex() {
                 }
                 break;
             }
-
-
+            case '+': {
+                if (*(current_tok + 1) == '+') {
+                    add_token(Token::tok_double_plus, "++");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_plus, "+");
+                }
+                break;
+            }
+            case '*':
+                add_token(Token::tok_asterisk, "*");
+                break;
+            case '/':
+                add_token(Token::tok_forw_slash, "/");
+                break;
+            case '%':
+                add_token(Token::tok_percent_sign, "%");
+                break;
             case '\n':
                 line_number++;
                 line_start = current_tok+1;
