@@ -1,4 +1,6 @@
 /build
 /.cache
-test_file.c
+tests/*
 /writing-a-c-compiler-tests
+asm_file.s
+default_output_file

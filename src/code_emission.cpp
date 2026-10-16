@@ -38,7 +38,7 @@ std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
         return "    movl    " + emit_operand(instr.src) + ", " + emit_operand(instr.dst) + "\n";
     }
     else if (std::holds_alternative<RetInstruction>(instruction)) {
-        return "    movq    %rbp, %rsp\n    popq    %rbp\n  ret\n";
+        return "    movq    %rbp, %rsp\n    popq    %rbp\n    ret\n";
     }
     else if (std::holds_alternative<UnaryInstruction>(instruction)) {
         const UnaryInstruction& un_instr = std::get<UnaryInstruction>(instruction);
@@ -69,8 +69,8 @@ std::string CodeEmitter::emit_unary(const UnaryOp& unary_op) {
 
 std::string CodeEmitter::emit_function(const Function& func) {
     std::string func_str = "    .globl _" + func.name.val + "\n_" + func.name.val + ":\n";
-    func_str += "   pushq  %rbp\n";
-    func_str += "   movq   %rsp, %rbp\n";
+    func_str += "    pushq  %rbp\n";
+    func_str += "    movq   %rsp, %rbp\n";
 
     std::for_each(func.instructions.begin(), func.instructions.end(), [this, &func_str](const Instruction& instr){
         func_str += emit_instruction(instr);

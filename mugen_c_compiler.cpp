@@ -80,6 +80,9 @@ int main(int argc, char *argv[]) {
         return -1;
     }
 
+    system_command = "rm " + preprocessed_file;
+    status = std::system(system_command.c_str());
+
 
     std::stringstream buffer;
     buffer << file.rdbuf();
