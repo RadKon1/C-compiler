@@ -21,6 +21,14 @@ Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Inst
     } else if (std::holds_alternative<parser::ConstIntLiteralExpr>(expr)) {
         const auto& int_expr = std::get<parser::ConstIntLiteralExpr>(expr);
         return IntConstant{ .val = int_expr.val };
+    }
+    else if (std::holds_alternative<parser::BinaryExpr>(expr)) {
+        const auto& bin_expr = std::get<parser::BinaryExpr>(expr);
+        Value val1 = emit_expression(*bin_expr.expr_l, instructions);
+        Value val2 = emit_expression(*bin_expr.expr_r, instructions);
+        Value dest = make_temporary();
+        instructions.push_back(BinaryInstruction{ .binary_op = bin_expr.op, .src1 = val1, .src2 = val2, .dst = dest });
+        return dest;
     } else {
         assert(false && "cannot handle such expression - unknown");
         std::abort();

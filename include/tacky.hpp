@@ -27,7 +27,14 @@ struct UnaryInstruction {
     Value dst;
 };
 
-using Instruction = std::variant<RetInstruction, UnaryInstruction>;
+struct BinaryInstruction {
+    parser::BinaryOp binary_op;
+    Value src1;
+    Value src2;
+    Value dst;
+};
+
+using Instruction = std::variant<RetInstruction, UnaryInstruction, BinaryInstruction>;
 
 struct FunctionDefinition {
     parser::Identifier id;

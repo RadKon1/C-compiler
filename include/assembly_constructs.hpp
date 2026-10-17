@@ -80,7 +80,6 @@ class AssemblyGen {
         Operand generate_operands(const tacky::Value& value);
         UnaryOp generate_asm_arithmetic_operators(const parser::UnaryOp& un_op);
         void generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions);
-        void generate_instructions(const parser::Statement& ast_instruction);
         Function generate_func(const tacky::FunctionDefinition& func_def);
 
     public:
