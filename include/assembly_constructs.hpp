@@ -12,6 +12,12 @@ enum class UnaryOp {
     Not,
 };
 
+enum class BinaryOp {
+    Add,
+    Sub,
+    Mult,
+};
+
 using Identifier = parser::Identifier;
 
 struct ImmediateValue {
@@ -22,7 +28,9 @@ struct ImmediateValue {
 
 enum class Register {
     AX,
+    DX,
     R10,
+    R11,
 };
 
 
@@ -52,9 +60,24 @@ struct AllocateStackInstruction {
     int value;
 };
 
+struct BinaryInstruction {
+    BinaryOp op;
+    // this naming is probably wrong considering what I am doing right now xD
+    Operand left;
+    Operand right;
+};
+
+struct IdivInstruction {
+    Operand operand;
+};
+
+struct CDQInstruction {};
+
 struct RetInstruction {};
 
-using Instruction = std::variant<MovInstruction, RetInstruction, UnaryInstruction, AllocateStackInstruction>;
+using Instruction = std::variant<MovInstruction, RetInstruction,
+UnaryInstruction, AllocateStackInstruction, CDQInstruction,
+IdivInstruction, BinaryInstruction>;
 
 
 
@@ -79,6 +102,7 @@ class AssemblyGen {
 
         Operand generate_operands(const tacky::Value& value);
         UnaryOp generate_asm_arithmetic_operators(const parser::UnaryOp& un_op);
+        BinaryOp generate_asm_binary_operators(const parser::BinaryOp& bin_op);
         void generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions);
         Function generate_func(const tacky::FunctionDefinition& func_def);
 
