@@ -62,9 +62,8 @@ struct AllocateStackInstruction {
 
 struct BinaryInstruction {
     BinaryOp op;
-    // this naming is probably wrong considering what I am doing right now xD
-    Operand left;
-    Operand right;
+    Operand src;   // read only
+    Operand dst;   // read and written: dst = dst <op> src
 };
 
 struct IdivInstruction {

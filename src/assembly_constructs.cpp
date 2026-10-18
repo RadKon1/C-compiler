@@ -80,6 +80,7 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
                         .src = Register::AX,
                         .dst = dst_operand
                     });
+                    break;
                 }
                 case parser::BinaryOp::Remainder: {
                     asm_instructions.push_back(MovInstruction{
@@ -94,6 +95,7 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
                         .src = Register::DX,
                         .dst = dst_operand
                     });
+                    break;
                 }
                 // default covers add, subtract, multiply
                 default: {
@@ -103,10 +105,10 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
                     });
                     asm_instructions.push_back(BinaryInstruction{
                         .op = generate_asm_binary_operators(bin_instr.binary_op),
-                        .left = src2_operand,
-                        .right = dst_operand
+                        .src = src2_operand,
+                        .dst = dst_operand
                     });
-                    // does this mean the .right is the destination? I am lost...
+                    break;
                 }
 
             }
@@ -143,8 +145,8 @@ void AssemblyGen::replace_pseudoregisters(std::vector<Instruction>& asm_instruct
             replace_operand(un_instr.operand);
         } else if (std::holds_alternative<BinaryInstruction>(instr)) {
             auto& bin_instr = std::get<BinaryInstruction>(instr);
-            replace_operand(bin_instr.left);
-            replace_operand(bin_instr.right);
+            replace_operand(bin_instr.src);
+            replace_operand(bin_instr.dst);
         } else if (std::holds_alternative<IdivInstruction>(instr)) {
             auto& idiv_instr = std::get<IdivInstruction>(instr);
             replace_operand(idiv_instr.operand);
@@ -186,35 +188,34 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
         } else if (std::holds_alternative<BinaryInstruction>(instr)) {
             auto& bin_instr = std::get<BinaryInstruction>(instr);
             if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub) {
-                if (std::holds_alternative<Stack>(bin_instr.left) && std::holds_alternative<Stack>(bin_instr.right)) {
+                if (std::holds_alternative<Stack>(bin_instr.src) && std::holds_alternative<Stack>(bin_instr.dst)) {
                     updated_instructions.push_back(MovInstruction{
-                        .src = bin_instr.left,
+                        .src = bin_instr.src,
                         .dst = Register::R10
                     });
                     updated_instructions.push_back(BinaryInstruction{
                         .op = bin_instr.op,
-                        .left = Register::R10,
-                        .right = bin_instr.right
+                        .src = Register::R10,
+                        .dst = bin_instr.dst
                     });
                 } else {
                     updated_instructions.push_back(instr);
                 }
             } else if (bin_instr.op == BinaryOp::Mult) {
-                if (std::holds_alternative<Stack>(bin_instr.left)) {
-                    // i can't remember whether the .right is the src or the destination
-                    // but my gut tells me the dst is the .left
+                // imul can't have a memory address as its destination
+                if (std::holds_alternative<Stack>(bin_instr.dst)) {
                     updated_instructions.push_back(MovInstruction{
-                        .src = bin_instr.left,
+                        .src = bin_instr.dst,
                         .dst = Register::R11
                     });
                     updated_instructions.push_back(BinaryInstruction{
-                        .op = bin_instr.up,
-                        .left = Register::R11,
-                        .right = bin_instr.right
+                        .op = bin_instr.op,
+                        .src = bin_instr.src,
+                        .dst = Register::R11
                     });
                     updated_instructions.push_back(MovInstruction{
                         .src = Register::R11,
-                        .dst = bin_instr.left
+                        .dst = bin_instr.dst
                     });
                 } else {
                     updated_instructions.push_back(instr);
