@@ -106,6 +106,7 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
                         .left = src2_operand,
                         .right = dst_operand
                     });
+                    // does this mean the .right is the destination? I am lost...
                 }
 
             }
@@ -151,7 +152,7 @@ void AssemblyGen::replace_pseudoregisters(std::vector<Instruction>& asm_instruct
     }
 }
 
-void AssemblyGen::fix_mov_instructions(std::vector<Instruction>& asm_instructions) {
+void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
     std::vector<Instruction> updated_instructions{};
     for (auto& instr : asm_instructions) {
         if (std::holds_alternative<MovInstruction>(instr)) {
@@ -168,6 +169,57 @@ void AssemblyGen::fix_mov_instructions(std::vector<Instruction>& asm_instruction
             } else {
                 updated_instructions.push_back(instr);
             }
+        } else if (std::holds_alternative<IdivInstruction>(instr)) {
+            auto& idiv_instr = std::get<IdivInstruction>(instr);
+            if (std::holds_alternative<ImmediateValue>(idiv_instr.operand)) {
+                // we fix instructions
+                updated_instructions.push_back(MovInstruction{
+                    .src = idiv_instr.operand,
+                    .dst = Register::R10
+                });
+                updated_instructions.push_back(IdivInstruction{
+                    .operand = Register::R10
+                });
+            } else {
+                updated_instructions.push_back(instr);
+            }
+        } else if (std::holds_alternative<BinaryInstruction>(instr)) {
+            auto& bin_instr = std::get<BinaryInstruction>(instr);
+            if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub) {
+                if (std::holds_alternative<Stack>(bin_instr.left) && std::holds_alternative<Stack>(bin_instr.right)) {
+                    updated_instructions.push_back(MovInstruction{
+                        .src = bin_instr.left,
+                        .dst = Register::R10
+                    });
+                    updated_instructions.push_back(BinaryInstruction{
+                        .op = bin_instr.op,
+                        .left = Register::R10,
+                        .right = bin_instr.right
+                    });
+                } else {
+                    updated_instructions.push_back(instr);
+                }
+            } else if (bin_instr.op == BinaryOp::Mult) {
+                if (std::holds_alternative<Stack>(bin_instr.left)) {
+                    // i can't remember whether the .right is the src or the destination
+                    // but my gut tells me the dst is the .left
+                    updated_instructions.push_back(MovInstruction{
+                        .src = bin_instr.left,
+                        .dst = Register::R11
+                    });
+                    updated_instructions.push_back(BinaryInstruction{
+                        .op = bin_instr.up,
+                        .left = Register::R11,
+                        .right = bin_instr.right
+                    });
+                    updated_instructions.push_back(MovInstruction{
+                        .src = Register::R11,
+                        .dst = bin_instr.left
+                    });
+                } else {
+                    updated_instructions.push_back(instr);
+                }
+            }
         } else {
             updated_instructions.push_back(instr);
         }
@@ -182,7 +234,7 @@ Function AssemblyGen::generate_func(const tacky::FunctionDefinition& func_def) {
     generate_asm_instructions(func_def.body, asm_instructions);
     replace_pseudoregisters(asm_instructions);
     asm_instructions.insert(asm_instructions.begin(), AllocateStackInstruction{ .value = (-1)*stack_offset_counter });
-    fix_mov_instructions(asm_instructions);
+    fix_instructions(asm_instructions);
     Function func = { .name = func_def.id, .instructions = std::move(asm_instructions)};
     return func;
 }

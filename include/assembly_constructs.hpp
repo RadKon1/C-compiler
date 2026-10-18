@@ -98,7 +98,7 @@ class AssemblyGen {
 
         void replace_pseudoregisters(std::vector<Instruction>& asm_instructions);
         void replace_operand(Operand& operand);
-        void fix_mov_instructions(std::vector<Instruction>& asm_instructions);
+        void fix_instructions(std::vector<Instruction>& asm_instructions);
 
         Operand generate_operands(const tacky::Value& value);
         UnaryOp generate_asm_arithmetic_operators(const parser::UnaryOp& un_op);
