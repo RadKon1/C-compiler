@@ -20,6 +20,10 @@ std::string CodeEmitter::emit_operand(const Operand& operand) {
                 return "%eax";
             case Register::R10:
                 return "%r10d";
+            case Register::DX:
+                return "%edx";
+            case Register::R11:
+                return "%r11d";
         }
     }
     else if (std::holds_alternative<Stack>(operand)) {
@@ -47,6 +51,15 @@ std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
         const AllocateStackInstruction& stack_instr = std::get<AllocateStackInstruction>(instruction);
         return "    subq    $" + std::to_string(stack_instr.value) + ", %rsp\n";
     }
+    else if (std::holds_alternative<BinaryInstruction>(instruction)) {
+        const auto& bin_instr = std::get<BinaryInstruction>(instruction);
+        return "    " + emit_binary(bin_instr.op) + "   " + emit_operand(bin_instr.src) + ", " + emit_operand(bin_instr.dst) + "\n";
+    } else if (std::holds_alternative<IdivInstruction>(instruction)){
+        const auto& idiv_instr = std::get<IdivInstruction>(instruction);
+        return "    idivl   " + emit_operand(idiv_instr.operand) + "\n";
+    } else if (std::holds_alternative<CDQInstruction>(instruction)) {
+        return "    cdq\n";
+    }
     else {
         std::unreachable();
         return "";
@@ -59,6 +72,19 @@ std::string CodeEmitter::emit_unary(const UnaryOp& unary_op) {
     }
     else if (unary_op == UnaryOp::Not) {
         return "notl";
+    } else {
+        std::unreachable();
+        return "";
+    }
+}
+
+std::string CodeEmitter::emit_binary(const BinaryOp& binary_op) {
+    if (binary_op == BinaryOp::Add) {
+        return "addl";
+    } else if (binary_op == BinaryOp::Sub) {
+        return "subl";
+    } else if (binary_op == BinaryOp::Mult) {
+        return "imull";
     } else {
         std::unreachable();
         return "";

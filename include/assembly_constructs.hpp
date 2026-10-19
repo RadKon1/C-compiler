@@ -21,8 +21,6 @@ enum class BinaryOp {
 using Identifier = parser::Identifier;
 
 struct ImmediateValue {
-    // I assume it has to have a value of some sort?
-    // so for now int???
     int val;
 };
 
@@ -34,7 +32,6 @@ enum class Register {
 };
 
 
-// not sure whether these are good but for now they will have to do.
 struct Pseudo {
     Identifier id;
 };
@@ -62,8 +59,8 @@ struct AllocateStackInstruction {
 
 struct BinaryInstruction {
     BinaryOp op;
-    Operand src;   // read only
-    Operand dst;   // read and written: dst = dst <op> src
+    Operand src;
+    Operand dst;
 };
 
 struct IdivInstruction {
