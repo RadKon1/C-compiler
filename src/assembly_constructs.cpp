@@ -246,8 +246,6 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
                 } else {
                     updated_instructions.push_back(instr);
                 }
-            } else {
-                updated_instructions.push_back(instr);
             }
         } else {
             updated_instructions.push_back(instr);
