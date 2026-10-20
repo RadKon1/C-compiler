@@ -1,4 +1,5 @@
 #include "lexer.hpp"
+#include <cinttypes>
 #include <stdexcept>
 #include <iostream>
 
@@ -53,6 +54,41 @@ std::vector<TokenData> Lexer::lex() {
                 break;
             case '~':
                 add_token(Token::tok_tilde, "~");
+                break;
+            case '&':
+                if (*(current_tok + 1) == '&') {
+                    add_token(Token::tok_double_ampersand, "&&");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_ampersand, "&");
+                }
+                break;
+            case '|':
+                if (*(current_tok + 1) == '|') {
+                    add_token(Token::tok_double_pipe, "||");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_pipe, "|");
+                }
+                break;
+            case '^':
+                add_token(Token::tok_hat, "^");
+                break;
+            case '<':
+                if (*(current_tok + 1) == '<') {
+                    add_token(Token::tok_left_shift, "<<");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_less_than, "<");
+                }
+                break;
+            case '>':
+                if (*(current_tok + 1) == '>') {
+                    add_token(Token::tok_right_shift, ">>");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_greater_than, ">");
+                }
                 break;
             case '-': {
                 if (*(current_tok + 1) == '-') {

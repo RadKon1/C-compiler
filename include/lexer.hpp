@@ -12,6 +12,8 @@ enum class Token {
     tok_ret,
     tok_constant,
     tok_semicolon,
+
+    // unary and binary operators, increment/decrement
     tok_tilde,
     tok_hyphen,
     tok_double_hyphen,
@@ -20,6 +22,17 @@ enum class Token {
     tok_asterisk,
     tok_forw_slash,
     tok_percent_sign,
+
+    // bitwise operators and comparators
+    tok_ampersand,
+    tok_double_ampersand,
+    tok_pipe,
+    tok_double_pipe,
+    tok_hat, // xor thingy
+    tok_less_than,
+    tok_left_shift,
+    tok_greater_than,
+    tok_right_shift,
 };
 
 bool is_unary_token(Token token);
@@ -43,7 +56,15 @@ constexpr std::string_view to_string(Token token) noexcept {
         case Token::tok_asterisk:          return "tok_asterisk";
         case Token::tok_forw_slash:        return "tok_forw_slash";
         case Token::tok_percent_sign:      return "tok_percent_sign";
-
+        case Token::tok_ampersand:         return "tok_ampersand";
+        case Token::tok_double_ampersand:  return "tok_double_ampersand";
+        case Token::tok_pipe:              return "tok_pipe";
+        case Token::tok_double_pipe:       return "tok_double_pipe";
+        case Token::tok_hat:               return "tok_hat";
+        case Token::tok_less_than:         return "tok_less_than";
+        case Token::tok_left_shift:        return "tok_left_shift";
+        case Token::tok_greater_than:      return "tok_greater_than";
+        case Token::tok_right_shift:       return "tok_right_shift";
     }
     return "unknown_token";
 }

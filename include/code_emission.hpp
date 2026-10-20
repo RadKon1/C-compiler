@@ -16,3 +16,5 @@ class CodeEmitter {
         std::string emit_program(const assembly_gen::Program& program);
 };
 }
+
+// todo - bitwise operators...
