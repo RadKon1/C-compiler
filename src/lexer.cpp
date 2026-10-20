@@ -1,5 +1,4 @@
 #include "lexer.hpp"
-#include <cinttypes>
 #include <stdexcept>
 #include <iostream>
 

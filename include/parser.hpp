@@ -18,6 +18,11 @@ enum class BinaryOp {
     Multiply,
     Divide,
     Remainder,
+    And,
+    Or,
+    Xor,
+    Lshift,
+    Rshift
 };
 
 using PrecedenceLevel = int;

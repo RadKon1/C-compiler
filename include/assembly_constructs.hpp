@@ -16,6 +16,11 @@ enum class BinaryOp {
     Add,
     Sub,
     Mult,
+    And,
+    Or,
+    Xor,
+    Sal,
+    Sar,
 };
 
 using Identifier = parser::Identifier;
@@ -27,6 +32,8 @@ struct ImmediateValue {
 enum class Register {
     AX,
     DX,
+    CX,
+    CL,
     R10,
     R11,
 };

@@ -20,6 +20,10 @@ std::string CodeEmitter::emit_operand(const Operand& operand) {
                 return "%eax";
             case Register::R10:
                 return "%r10d";
+            case Register::CX:
+                return "%ecx";
+            case Register::CL:
+                return "%cl";
             case Register::DX:
                 return "%edx";
             case Register::R11:
@@ -85,6 +89,16 @@ std::string CodeEmitter::emit_binary(const BinaryOp& binary_op) {
         return "subl";
     } else if (binary_op == BinaryOp::Mult) {
         return "imull";
+    } else if (binary_op == BinaryOp::And) {
+        return "andl";
+    } else if (binary_op == BinaryOp::Or) {
+        return "orl";
+    } else if (binary_op == BinaryOp::Xor) {
+        return "xorl";
+    } else if (binary_op == BinaryOp::Sal) {
+        return "sall";
+    } else if (binary_op == BinaryOp::Sar) {
+        return "sarl";
     } else {
         std::unreachable();
         return "";

@@ -14,7 +14,6 @@ const TokenData& Parser::advance() {
     return m_tokens[cursor++];
 }
 const TokenData& Parser::expect(Token expected) {
-    // for debug purposes...
     if (DEBUG) {
         std::cout << "current: " << static_cast<int>(current().token_type) << ", expected: " << static_cast<int>(expected) << std::endl;
     }
@@ -34,6 +33,16 @@ PrecedenceLevel Parser::precedence(Token token) {
             return 50;
         case Token::tok_percent_sign:
             return 50;
+        case Token::tok_left_shift:
+            return 40;
+        case Token::tok_right_shift:
+            return 40;
+        case Token::tok_ampersand:
+            return 25;
+        case Token::tok_hat:
+            return 20;
+        case Token::tok_pipe:
+            return 15;
         default:
             assert(false && "token is not a binary operator");
             std::unreachable();
@@ -43,7 +52,9 @@ PrecedenceLevel Parser::precedence(Token token) {
 bool is_binary_op(Token token) {
     return token == Token::tok_plus || token == Token::tok_hyphen ||
             token == Token::tok_forw_slash || token == Token::tok_percent_sign ||
-            token == Token::tok_asterisk;
+            token == Token::tok_asterisk || token == Token::tok_ampersand ||
+            token == Token::tok_pipe || token == Token::tok_hat ||
+            token == Token::tok_left_shift || token == Token::tok_right_shift;
 }
 
 ConstIntLiteralExpr Parser::parse_int_expr() {
@@ -82,6 +93,21 @@ BinaryOp Parser::parse_binary_op() {
         case Token::tok_percent_sign:
             expect(Token::tok_percent_sign);
             return BinaryOp::Remainder;
+        case Token::tok_ampersand:
+            expect(Token::tok_ampersand);
+            return BinaryOp::And;
+        case Token::tok_pipe:
+            expect(Token::tok_pipe);
+            return BinaryOp::Or;
+        case Token::tok_hat:
+            expect(Token::tok_hat);
+            return BinaryOp::Xor;
+        case Token::tok_left_shift:
+            expect(Token::tok_left_shift);
+            return BinaryOp::Lshift;
+        case Token::tok_right_shift:
+            expect(Token::tok_right_shift);
+            return BinaryOp::Rshift;
         default:
             assert(false && "Binary token not possible");
             std::unreachable();

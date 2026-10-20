@@ -37,6 +37,16 @@ BinaryOp AssemblyGen::generate_asm_binary_operators(const parser::BinaryOp& bin_
         return BinaryOp::Sub;
     } else if (bin_op == parser::BinaryOp::Multiply) {
         return BinaryOp::Mult;
+    } else if (bin_op == parser::BinaryOp::And) {
+        return BinaryOp::And;
+    } else if (bin_op == parser::BinaryOp::Or) {
+        return BinaryOp::Or;
+    } else if (bin_op == parser::BinaryOp::Xor) {
+        return BinaryOp::Xor;
+    } else if (bin_op == parser::BinaryOp::Lshift) {
+        return BinaryOp::Sal;
+    } else if (bin_op == parser::BinaryOp::Rshift) {
+        return BinaryOp::Sar;
     } else {
         assert(false && "unsupervised binary op detected");
         std::unreachable();
@@ -97,7 +107,7 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
                     });
                     break;
                 }
-                // default covers add, subtract, multiply
+                // default covers add, subtract, multiply and bitwise
                 default: {
                     asm_instructions.push_back(MovInstruction{
                         .src = src1_operand,
@@ -187,7 +197,9 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
             }
         } else if (std::holds_alternative<BinaryInstruction>(instr)) {
             auto& bin_instr = std::get<BinaryInstruction>(instr);
-            if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub) {
+            if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub ||
+                bin_instr.op == BinaryOp::And || bin_instr.op == BinaryOp::Or ||
+                bin_instr.op == BinaryOp::Xor) {
                 if (std::holds_alternative<Stack>(bin_instr.src) && std::holds_alternative<Stack>(bin_instr.dst)) {
                     updated_instructions.push_back(MovInstruction{
                         .src = bin_instr.src,
@@ -220,6 +232,22 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
                 } else {
                     updated_instructions.push_back(instr);
                 }
+            } else if (bin_instr.op == BinaryOp::Sal || bin_instr.op == BinaryOp::Sar) {
+                if (std::holds_alternative<Stack>(bin_instr.src)) {
+                    updated_instructions.push_back(MovInstruction{
+                        .src = bin_instr.src,
+                        .dst = Register::CX
+                    });
+                    updated_instructions.push_back(BinaryInstruction{
+                        .op = bin_instr.op,
+                        .src = Register::CL,
+                        .dst = bin_instr.dst
+                    });
+                } else {
+                    updated_instructions.push_back(instr);
+                }
+            } else {
+                updated_instructions.push_back(instr);
             }
         } else {
             updated_instructions.push_back(instr);
