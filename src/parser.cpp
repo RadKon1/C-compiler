@@ -43,6 +43,22 @@ PrecedenceLevel Parser::precedence(Token token) {
             return 20;
         case Token::tok_pipe:
             return 15;
+        case Token::tok_less_than:
+            return 35;
+        case Token::tok_less_than_eq:
+            return 35;
+        case Token::tok_greater_than:
+            return 35;
+        case Token::tok_greater_than_eq:
+            return 35;
+        case Token::tok_equal_to:
+            return 30;
+        case Token::tok_not_equal_to:
+            return 30;
+        case Token::tok_double_ampersand:
+            return 10;
+        case Token::tok_double_pipe:
+            return 5;
         default:
             assert(false && "token is not a binary operator");
             std::unreachable();
@@ -54,7 +70,11 @@ bool is_binary_op(Token token) {
             token == Token::tok_forw_slash || token == Token::tok_percent_sign ||
             token == Token::tok_asterisk || token == Token::tok_ampersand ||
             token == Token::tok_pipe || token == Token::tok_hat ||
-            token == Token::tok_left_shift || token == Token::tok_right_shift;
+            token == Token::tok_left_shift || token == Token::tok_right_shift ||
+            token == Token::tok_less_than || token == Token::tok_less_than_eq ||
+            token == Token::tok_greater_than || token == Token::tok_greater_than_eq ||
+            token == Token::tok_equal_to || token == Token::tok_not_equal_to ||
+            token == Token::tok_double_ampersand || token == Token::tok_double_pipe;
 }
 
 ConstIntLiteralExpr Parser::parse_int_expr() {
@@ -70,6 +90,9 @@ UnaryOp Parser::parse_unary_op() {
         case Token::tok_hyphen:
             expect(Token::tok_hyphen);
             return UnaryOp::Negate;
+        case Token::tok_not:
+            expect(Token::tok_not);
+            return UnaryOp::Not;
         default:
            assert(false && "Unary token not possible");
             std::unreachable();
@@ -95,10 +118,10 @@ BinaryOp Parser::parse_binary_op() {
             return BinaryOp::Remainder;
         case Token::tok_ampersand:
             expect(Token::tok_ampersand);
-            return BinaryOp::And;
+            return BinaryOp::BinaryAnd;
         case Token::tok_pipe:
             expect(Token::tok_pipe);
-            return BinaryOp::Or;
+            return BinaryOp::BinaryOr;
         case Token::tok_hat:
             expect(Token::tok_hat);
             return BinaryOp::Xor;
@@ -108,6 +131,30 @@ BinaryOp Parser::parse_binary_op() {
         case Token::tok_right_shift:
             expect(Token::tok_right_shift);
             return BinaryOp::Rshift;
+        case Token::tok_less_than:
+            expect(Token::tok_less_than);
+            return BinaryOp::LessThan;
+        case Token::tok_less_than_eq:
+            expect(Token::tok_less_than_eq);
+            return BinaryOp::LessOrEqual;
+        case Token::tok_greater_than:
+            expect(Token::tok_greater_than);
+            return BinaryOp::GreaterThan;
+        case Token::tok_greater_than_eq:
+            expect(Token::tok_greater_than_eq);
+            return BinaryOp::GreaterOrEqual;
+        case Token::tok_equal_to:
+            expect(Token::tok_equal_to);
+            return BinaryOp::Equal;
+        case Token::tok_not_equal_to:
+            expect(Token::tok_not_equal_to);
+            return BinaryOp::NotEqual;
+        case Token::tok_double_ampersand:
+            expect(Token::tok_double_ampersand);
+            return BinaryOp::And;
+        case Token::tok_double_pipe:
+            expect(Token::tok_double_pipe);
+            return BinaryOp::Or;
         default:
             assert(false && "Binary token not possible");
             std::unreachable();

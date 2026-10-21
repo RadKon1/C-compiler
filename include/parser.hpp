@@ -10,6 +10,7 @@ namespace parser {
 enum class UnaryOp {
     Complement,
     Negate,
+    Not,
 };
 
 enum class BinaryOp {
@@ -18,11 +19,19 @@ enum class BinaryOp {
     Multiply,
     Divide,
     Remainder,
-    And,
-    Or,
+    BinaryAnd,
+    BinaryOr,
     Xor,
     Lshift,
-    Rshift
+    Rshift,
+    And,
+    Or,
+    Equal,
+    NotEqual,
+    LessThan,
+    LessOrEqual,
+    GreaterThan,
+    GreaterOrEqual,
 };
 
 using PrecedenceLevel = int;

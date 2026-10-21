@@ -4,7 +4,8 @@
 
 
 bool is_unary_token(Token token) {
-    return (token == Token::tok_tilde || token == Token::tok_hyphen);
+    return (token == Token::tok_tilde || token == Token::tok_hyphen ||
+        token == Token::tok_not);
 }
 
 Lexer::Lexer(const char *src) noexcept : start_tok(src), current_tok(src), line_number(0), line_start(src) {};

@@ -37,9 +37,9 @@ BinaryOp AssemblyGen::generate_asm_binary_operators(const parser::BinaryOp& bin_
         return BinaryOp::Sub;
     } else if (bin_op == parser::BinaryOp::Multiply) {
         return BinaryOp::Mult;
-    } else if (bin_op == parser::BinaryOp::And) {
+    } else if (bin_op == parser::BinaryOp::BinaryAnd) {
         return BinaryOp::And;
-    } else if (bin_op == parser::BinaryOp::Or) {
+    } else if (bin_op == parser::BinaryOp::BinaryOr) {
         return BinaryOp::Or;
     } else if (bin_op == parser::BinaryOp::Xor) {
         return BinaryOp::Xor;
