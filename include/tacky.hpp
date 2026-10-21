@@ -34,7 +34,31 @@ struct BinaryInstruction {
     Value dst;
 };
 
-using Instruction = std::variant<RetInstruction, UnaryInstruction, BinaryInstruction>;
+struct Label {
+    parser::Identifier id;
+};
+
+struct JumpIfNotZero {
+    Value condition;
+    parser::Identifier target;
+};
+
+struct JumpIfZero {
+    Value condition;
+    parser::Identifier target;
+};
+
+struct Jump {
+    parser::Identifier target;
+};
+
+struct Copy {
+    Value src;
+    Value dst;
+};
+
+using Instruction = std::variant<RetInstruction, UnaryInstruction, BinaryInstruction,
+Copy, Jump, JumpIfZero, JumpIfNotZero, Label>;
 
 struct FunctionDefinition {
     parser::Identifier id;
@@ -51,6 +75,7 @@ struct TackyProgram {
 class TackyGenerator {
     private:
         int temp_counter;
+        int label_counter;
         Variable make_temporary();
 
 

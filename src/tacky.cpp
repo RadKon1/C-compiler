@@ -24,6 +24,60 @@ Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Inst
     }
     else if (std::holds_alternative<parser::BinaryExpr>(expr)) {
         const auto& bin_expr = std::get<parser::BinaryExpr>(expr);
+        if (bin_expr.op == parser::BinaryOp::And) {
+            // let's assume the expression is sth like:
+            // l_v && r_v
+            auto and_false_label = parser::Identifier{"and_false" + std::to_string(label_counter)};
+            label_counter++;
+            auto and_end_label = parser::Identifier{"and_end" + std::to_string(label_counter)};
+            label_counter++;
+            Value l_v = emit_expression(*bin_expr.expr_l, instructions);
+            instructions.push_back(JumpIfZero{
+                .condition = l_v,
+                .target = and_false_label
+            });
+
+            Value r_v = emit_expression(*bin_expr.expr_r, instructions);
+            instructions.push_back(JumpIfZero{
+                .condition = r_v,
+                .target = and_false_label
+            });
+
+            Value result = make_temporary();
+            instructions.push_back(Copy{ .src = IntConstant{1}, .dst = result });
+            instructions.push_back(Jump{ .target = and_end_label });
+            instructions.push_back(Label{.id = and_false_label });
+            instructions.push_back(Copy{ .src = IntConstant{0}, .dst = result });
+            instructions.push_back(Label{ .id = and_end_label });
+
+            return result;
+        }
+        if (bin_expr.op == parser::BinaryOp::Or) {
+            auto or_not_false_label = parser::Identifier{"or_not_false" + std::to_string(label_counter)};
+            label_counter++;
+            auto or_end_label = parser::Identifier{"or_end" + std::to_string(label_counter)};
+            label_counter++;
+            Value l_v = emit_expression(*bin_expr.expr_l, instructions);
+            instructions.push_back(JumpIfNotZero{
+                .condition = l_v,
+                .target = or_not_false_label
+            });
+
+            Value r_v = emit_expression(*bin_expr.expr_r, instructions);
+            instructions.push_back(JumpIfNotZero{
+                .condition = r_v,
+                .target = or_not_false_label
+            });
+
+            Value result = make_temporary();
+            instructions.push_back(Copy{ .src = IntConstant{0}, .dst = result });
+            instructions.push_back(Jump{ .target = or_end_label });
+            instructions.push_back(Label{.id = or_not_false_label });
+            instructions.push_back(Copy{ .src = IntConstant{1}, .dst = result });
+            instructions.push_back(Label{ .id = or_end_label });
+
+            return result;
+        }
         Value val1 = emit_expression(*bin_expr.expr_l, instructions);
         Value val2 = emit_expression(*bin_expr.expr_r, instructions);
         Value dest = make_temporary();
@@ -57,5 +111,6 @@ FunctionDefinition TackyGenerator::emit_func(const parser::FunctionDefinition& f
 
 TackyProgram TackyGenerator::emit_tacky(const parser::Program& program) {
     temp_counter = 0;
+    label_counter = 0;
     return TackyProgram { .func = emit_func(program.func)};
 }
