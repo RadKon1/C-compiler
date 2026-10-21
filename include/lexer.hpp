@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <string>
+#include <string_view>
 
 enum class Token {
     tok_type,
@@ -31,8 +32,14 @@ enum class Token {
     tok_hat, // xor thingy
     tok_less_than,
     tok_left_shift,
+    tok_less_than_eq,
     tok_greater_than,
+    tok_greater_than_eq,
     tok_right_shift,
+    tok_not,
+    tok_assign,
+    tok_equal_to,
+    tok_not_equal_to,
 };
 
 bool is_unary_token(Token token);
@@ -63,8 +70,14 @@ constexpr std::string_view to_string(Token token) noexcept {
         case Token::tok_hat:               return "tok_hat";
         case Token::tok_less_than:         return "tok_less_than";
         case Token::tok_left_shift:        return "tok_left_shift";
+        case Token::tok_less_than_eq:      return "tok_less_than_eq";
         case Token::tok_greater_than:      return "tok_greater_than";
+        case Token::tok_greater_than_eq:   return "tok_greater_than_eq";
         case Token::tok_right_shift:       return "tok_right_shift";
+        case Token::tok_not:               return "tok_not";
+        case Token::tok_assign:            return "tok_assign";
+        case Token::tok_equal_to:          return "tok_equal_to";
+        case Token::tok_not_equal_to:      return "tok_not_equal_to";
     }
     return "unknown_token";
 }

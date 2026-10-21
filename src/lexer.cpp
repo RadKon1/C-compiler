@@ -77,6 +77,9 @@ std::vector<TokenData> Lexer::lex() {
                 if (*(current_tok + 1) == '<') {
                     add_token(Token::tok_left_shift, "<<");
                     current_tok++;
+                } else if (*(current_tok + 1) == '=') {
+                    add_token(Token::tok_less_than_eq, "<=");
+                    current_tok++;
                 } else {
                     add_token(Token::tok_less_than, "<");
                 }
@@ -85,8 +88,27 @@ std::vector<TokenData> Lexer::lex() {
                 if (*(current_tok + 1) == '>') {
                     add_token(Token::tok_right_shift, ">>");
                     current_tok++;
+                } else if (*(current_tok + 1) == '=') {
+                    add_token(Token::tok_greater_than_eq, ">=");
+                    current_tok++;
                 } else {
                     add_token(Token::tok_greater_than, ">");
+                }
+                break;
+            case '!':
+                if (*(current_tok + 1) == '=') {
+                    add_token(Token::tok_not_equal_to, "!=");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_not, "!");
+                }
+                break;
+            case '=':
+                if (*(current_tok + 1) == '=') {
+                    add_token(Token::tok_equal_to, "==");
+                    current_tok++;
+                } else {
+                    add_token(Token::tok_assign, "=");
                 }
                 break;
             case '-': {
