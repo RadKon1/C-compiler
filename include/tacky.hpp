@@ -79,6 +79,7 @@ class TackyGenerator {
         Variable make_temporary();
 
 
+        tacky::Value emit_binary_expression(const parser::BinaryExpr& bin_expr, std::vector<Instruction>& instructions);
         tacky::Value emit_expression(const parser::Expr& expr, std::vector<Instruction>& instructions);
         void emit_statement(const parser::Statement& stmt, std::vector<Instruction>& instructions);
         FunctionDefinition emit_func(const parser::FunctionDefinition& func_def);
