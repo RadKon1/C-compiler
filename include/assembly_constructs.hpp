@@ -101,11 +101,13 @@ class AssemblyGen {
 
         void replace_pseudoregisters(std::vector<Instruction>& asm_instructions);
         void replace_operand(Operand& operand);
+        void fix_binary_instruction(const BinaryInstruction& bin_instr, std::vector<Instruction>& updated_instructions);
         void fix_instructions(std::vector<Instruction>& asm_instructions);
 
         Operand generate_operands(const tacky::Value& value);
         UnaryOp generate_asm_arithmetic_operators(const parser::UnaryOp& un_op);
         BinaryOp generate_asm_binary_operators(const parser::BinaryOp& bin_op);
+        void generate_binary_instructions(const tacky::BinaryInstruction& bin_instr, std::vector<Instruction>& asm_instructions);
         void generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions);
         Function generate_func(const tacky::FunctionDefinition& func_def);
 

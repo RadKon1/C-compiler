@@ -1,22 +1,22 @@
 #include "assembly_constructs.hpp"
 #include "parser.hpp"
 #include "tacky.hpp"
+#include "overloaded.hpp"
+#include <cassert>
 #include <variant>
 #include <utility>
 
 using namespace assembly_gen;
 
 Operand AssemblyGen::generate_operands(const tacky::Value& value) {
-    if (std::holds_alternative<tacky::IntConstant>(value)) {
-        auto& im_val = std::get<tacky::IntConstant>(value);
-        return ImmediateValue{ .val = im_val.val };
-    } else if (std::holds_alternative<tacky::Variable>(value)) {
-        auto& var_val = std::get<tacky::Variable>(value);
-        return Pseudo{ .id = var_val.id };
-    } else {
-        assert(false && "unsupervised operand detected");
-        std::unreachable();
-    }
+    return std::visit(overloaded{
+        [](const tacky::IntConstant& im_val) -> Operand {
+            return ImmediateValue{ .val = im_val.val };
+        },
+        [](const tacky::Variable& var_val) -> Operand {
+            return Pseudo{ .id = var_val.id };
+        },
+    }, value);
 }
 
 UnaryOp AssemblyGen::generate_asm_arithmetic_operators(const parser::UnaryOp& un_op) {
@@ -53,90 +53,96 @@ BinaryOp AssemblyGen::generate_asm_binary_operators(const parser::BinaryOp& bin_
     }
 }
 
-void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions) {
-    for (auto& instr: instructions) {
-        if (std::holds_alternative<tacky::RetInstruction>(instr)) {
-            auto& ret_instr = std::get<tacky::RetInstruction>(instr);
-            asm_instructions.push_back(MovInstruction{ .src = generate_operands(ret_instr.val), .dst = Register::AX});
-            asm_instructions.push_back(RetInstruction{});
-        } else if (std::holds_alternative<tacky::UnaryInstruction>(instr)) {
-            auto& un_instr = std::get<tacky::UnaryInstruction>(instr);
-            Operand src_operand = generate_operands(un_instr.src);
-            Operand dst_operand = generate_operands(un_instr.dst);
+void AssemblyGen::generate_binary_instructions(const tacky::BinaryInstruction& bin_instr, std::vector<Instruction>& asm_instructions) {
+    Operand src1_operand = generate_operands(bin_instr.src1);
+    Operand src2_operand = generate_operands(bin_instr.src2);
+    Operand dst_operand = generate_operands(bin_instr.dst);
+    switch (bin_instr.binary_op) {
+        case parser::BinaryOp::Divide: {
             asm_instructions.push_back(MovInstruction{
-                .src = src_operand,
+                .src = src1_operand,
+                .dst = Register::AX
+            });
+            asm_instructions.push_back(CDQInstruction{});
+            asm_instructions.push_back(IdivInstruction{
+                .operand = src2_operand
+            });
+            asm_instructions.push_back(MovInstruction{
+                .src = Register::AX,
                 .dst = dst_operand
             });
-            asm_instructions.push_back(UnaryInstruction{
-                .op = generate_asm_arithmetic_operators(un_instr.unary_op),
-                .operand = dst_operand
+            break;
+        }
+        case parser::BinaryOp::Remainder: {
+            asm_instructions.push_back(MovInstruction{
+                .src = src1_operand,
+                .dst = Register::AX
             });
-        } else if (std::holds_alternative<tacky::BinaryInstruction>(instr)) {
-            auto& bin_instr = std::get<tacky::BinaryInstruction>(instr);
-            Operand src1_operand = generate_operands(bin_instr.src1);
-            Operand src2_operand = generate_operands(bin_instr.src2);
-            Operand dst_operand = generate_operands(bin_instr.dst);
-            switch (bin_instr.binary_op) {
-                case parser::BinaryOp::Divide: {
-                    asm_instructions.push_back(MovInstruction{
-                        .src = src1_operand,
-                        .dst = Register::AX
-                    });
-                    asm_instructions.push_back(CDQInstruction{});
-                    asm_instructions.push_back(IdivInstruction{
-                        .operand = src2_operand
-                    });
-                    asm_instructions.push_back(MovInstruction{
-                        .src = Register::AX,
-                        .dst = dst_operand
-                    });
-                    break;
-                }
-                case parser::BinaryOp::Remainder: {
-                    asm_instructions.push_back(MovInstruction{
-                        .src = src1_operand,
-                        .dst = Register::AX
-                    });
-                    asm_instructions.push_back(CDQInstruction{});
-                    asm_instructions.push_back(IdivInstruction{
-                        .operand = src2_operand
-                    });
-                    asm_instructions.push_back(MovInstruction{
-                        .src = Register::DX,
-                        .dst = dst_operand
-                    });
-                    break;
-                }
-                // default covers add, subtract, multiply and bitwise
-                default: {
-                    asm_instructions.push_back(MovInstruction{
-                        .src = src1_operand,
-                        .dst = dst_operand
-                    });
-                    asm_instructions.push_back(BinaryInstruction{
-                        .op = generate_asm_binary_operators(bin_instr.binary_op),
-                        .src = src2_operand,
-                        .dst = dst_operand
-                    });
-                    break;
-                }
-
-            }
-        } else {
-            assert(false && "Unwated instruction found");
-            std::unreachable();
+            asm_instructions.push_back(CDQInstruction{});
+            asm_instructions.push_back(IdivInstruction{
+                .operand = src2_operand
+            });
+            asm_instructions.push_back(MovInstruction{
+                .src = Register::DX,
+                .dst = dst_operand
+            });
+            break;
+        }
+        // default covers add, subtract, multiply and bitwise
+        default: {
+            asm_instructions.push_back(MovInstruction{
+                .src = src1_operand,
+                .dst = dst_operand
+            });
+            asm_instructions.push_back(BinaryInstruction{
+                .op = generate_asm_binary_operators(bin_instr.binary_op),
+                .src = src2_operand,
+                .dst = dst_operand
+            });
+            break;
         }
     }
 }
 
+void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction>& instructions, std::vector<Instruction>& asm_instructions) {
+    for (auto& instr: instructions) {
+        std::visit(overloaded{
+            [&](const tacky::RetInstruction& ret_instr) {
+                asm_instructions.push_back(MovInstruction{ .src = generate_operands(ret_instr.val), .dst = Register::AX});
+                asm_instructions.push_back(RetInstruction{});
+            },
+            [&](const tacky::UnaryInstruction& un_instr) {
+                Operand src_operand = generate_operands(un_instr.src);
+                Operand dst_operand = generate_operands(un_instr.dst);
+                asm_instructions.push_back(MovInstruction{
+                    .src = src_operand,
+                    .dst = dst_operand
+                });
+                asm_instructions.push_back(UnaryInstruction{
+                    .op = generate_asm_arithmetic_operators(un_instr.unary_op),
+                    .operand = dst_operand
+                });
+            },
+            [&](const tacky::BinaryInstruction& bin_instr) {
+                generate_binary_instructions(bin_instr, asm_instructions);
+            },
+            // TODO: assembly generation for logical operators
+            [](const tacky::Copy&)          { assert(false && "Copy not supported in assembly gen yet"); },
+            [](const tacky::Jump&)          { assert(false && "Jump not supported in assembly gen yet"); },
+            [](const tacky::JumpIfZero&)    { assert(false && "JumpIfZero not supported in assembly gen yet"); },
+            [](const tacky::JumpIfNotZero&) { assert(false && "JumpIfNotZero not supported in assembly gen yet"); },
+            [](const tacky::Label&)         { assert(false && "Label not supported in assembly gen yet"); },
+        }, instr);
+    }
+}
+
 void AssemblyGen::replace_operand(Operand& operand) {
-    if (std::holds_alternative<Pseudo>(operand)) {
-        Pseudo& pseudo = std::get<Pseudo>(operand);
-        if (identifier_to_offset_map.contains(pseudo.id.val)) {
-            operand = Stack{ .value = identifier_to_offset_map[pseudo.id.val]};
+    if (auto* pseudo = std::get_if<Pseudo>(&operand)) {
+        if (identifier_to_offset_map.contains(pseudo->id.val)) {
+            operand = Stack{ .value = identifier_to_offset_map[pseudo->id.val]};
         } else {
             stack_offset_counter -= 4;
-            identifier_to_offset_map.insert({pseudo.id.val, stack_offset_counter});
+            identifier_to_offset_map.insert({pseudo->id.val, stack_offset_counter});
             operand = Stack{ .value = stack_offset_counter };
         }
     }
@@ -146,110 +152,122 @@ void AssemblyGen::replace_pseudoregisters(std::vector<Instruction>& asm_instruct
     stack_offset_counter = 0;
     identifier_to_offset_map.clear();
     for (auto& instr : asm_instructions) {
-        if (std::holds_alternative<MovInstruction>(instr)) {
-            auto& mov_instr = std::get<MovInstruction>(instr);
-            replace_operand(mov_instr.src);
-            replace_operand(mov_instr.dst);
-        } else if (std::holds_alternative<UnaryInstruction>(instr)){
-            auto& un_instr = std::get<UnaryInstruction>(instr);
-            replace_operand(un_instr.operand);
-        } else if (std::holds_alternative<BinaryInstruction>(instr)) {
-            auto& bin_instr = std::get<BinaryInstruction>(instr);
-            replace_operand(bin_instr.src);
-            replace_operand(bin_instr.dst);
-        } else if (std::holds_alternative<IdivInstruction>(instr)) {
-            auto& idiv_instr = std::get<IdivInstruction>(instr);
-            replace_operand(idiv_instr.operand);
+        std::visit(overloaded{
+            [this](MovInstruction& mov_instr) {
+                replace_operand(mov_instr.src);
+                replace_operand(mov_instr.dst);
+            },
+            [this](UnaryInstruction& un_instr) {
+                replace_operand(un_instr.operand);
+            },
+            [this](BinaryInstruction& bin_instr) {
+                replace_operand(bin_instr.src);
+                replace_operand(bin_instr.dst);
+            },
+            [this](IdivInstruction& idiv_instr) {
+                replace_operand(idiv_instr.operand);
+            },
+            // no operands to replace
+            [](RetInstruction&) {},
+            [](CDQInstruction&) {},
+            [](AllocateStackInstruction&) {},
+        }, instr);
+    }
+}
+
+void AssemblyGen::fix_binary_instruction(const BinaryInstruction& bin_instr, std::vector<Instruction>& updated_instructions) {
+    if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub ||
+        bin_instr.op == BinaryOp::And || bin_instr.op == BinaryOp::Or ||
+        bin_instr.op == BinaryOp::Xor) {
+        if (std::holds_alternative<Stack>(bin_instr.src) && std::holds_alternative<Stack>(bin_instr.dst)) {
+            updated_instructions.push_back(MovInstruction{
+                .src = bin_instr.src,
+                .dst = Register::R10
+            });
+            updated_instructions.push_back(BinaryInstruction{
+                .op = bin_instr.op,
+                .src = Register::R10,
+                .dst = bin_instr.dst
+            });
+            return;
+        }
+    } else if (bin_instr.op == BinaryOp::Mult) {
+        // imul can't have a memory address as its destination
+        if (std::holds_alternative<Stack>(bin_instr.dst)) {
+            updated_instructions.push_back(MovInstruction{
+                .src = bin_instr.dst,
+                .dst = Register::R11
+            });
+            updated_instructions.push_back(BinaryInstruction{
+                .op = bin_instr.op,
+                .src = bin_instr.src,
+                .dst = Register::R11
+            });
+            updated_instructions.push_back(MovInstruction{
+                .src = Register::R11,
+                .dst = bin_instr.dst
+            });
+            return;
+        }
+    } else if (bin_instr.op == BinaryOp::Sal || bin_instr.op == BinaryOp::Sar) {
+        if (std::holds_alternative<Stack>(bin_instr.src)) {
+            updated_instructions.push_back(MovInstruction{
+                .src = bin_instr.src,
+                .dst = Register::CX
+            });
+            updated_instructions.push_back(BinaryInstruction{
+                .op = bin_instr.op,
+                .src = Register::CL,
+                .dst = bin_instr.dst
+            });
+            return;
         }
     }
+    // no fix needed
+    updated_instructions.push_back(bin_instr);
 }
 
 void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
     std::vector<Instruction> updated_instructions{};
     for (auto& instr : asm_instructions) {
-        if (std::holds_alternative<MovInstruction>(instr)) {
-            auto& mov_instr = std::get<MovInstruction>(instr);
-            if (std::holds_alternative<Stack>(mov_instr.src) &&
-                std::holds_alternative<Stack>(mov_instr.dst)) {
-                Stack& stack_oper = std::get<Stack>(mov_instr.dst);
+        std::visit(overloaded{
+            [&](MovInstruction& mov_instr) {
+                if (std::holds_alternative<Stack>(mov_instr.src) &&
+                    std::holds_alternative<Stack>(mov_instr.dst)) {
+                    Stack& stack_oper = std::get<Stack>(mov_instr.dst);
 
-                Instruction bonus_instruction = MovInstruction{ .src = Register::R10, .dst = stack_oper};
-                mov_instr.dst = Register::R10;
+                    Instruction bonus_instruction = MovInstruction{ .src = Register::R10, .dst = stack_oper};
+                    mov_instr.dst = Register::R10;
 
-                updated_instructions.push_back(instr);
-                updated_instructions.push_back(bonus_instruction);
-            } else {
-                updated_instructions.push_back(instr);
-            }
-        } else if (std::holds_alternative<IdivInstruction>(instr)) {
-            auto& idiv_instr = std::get<IdivInstruction>(instr);
-            if (std::holds_alternative<ImmediateValue>(idiv_instr.operand)) {
-                // we fix instructions
-                updated_instructions.push_back(MovInstruction{
-                    .src = idiv_instr.operand,
-                    .dst = Register::R10
-                });
-                updated_instructions.push_back(IdivInstruction{
-                    .operand = Register::R10
-                });
-            } else {
-                updated_instructions.push_back(instr);
-            }
-        } else if (std::holds_alternative<BinaryInstruction>(instr)) {
-            auto& bin_instr = std::get<BinaryInstruction>(instr);
-            if (bin_instr.op == BinaryOp::Add || bin_instr.op == BinaryOp::Sub ||
-                bin_instr.op == BinaryOp::And || bin_instr.op == BinaryOp::Or ||
-                bin_instr.op == BinaryOp::Xor) {
-                if (std::holds_alternative<Stack>(bin_instr.src) && std::holds_alternative<Stack>(bin_instr.dst)) {
+                    updated_instructions.push_back(mov_instr);
+                    updated_instructions.push_back(bonus_instruction);
+                } else {
+                    updated_instructions.push_back(mov_instr);
+                }
+            },
+            [&](IdivInstruction& idiv_instr) {
+                if (std::holds_alternative<ImmediateValue>(idiv_instr.operand)) {
+                    // we fix instructions
                     updated_instructions.push_back(MovInstruction{
-                        .src = bin_instr.src,
+                        .src = idiv_instr.operand,
                         .dst = Register::R10
                     });
-                    updated_instructions.push_back(BinaryInstruction{
-                        .op = bin_instr.op,
-                        .src = Register::R10,
-                        .dst = bin_instr.dst
+                    updated_instructions.push_back(IdivInstruction{
+                        .operand = Register::R10
                     });
                 } else {
-                    updated_instructions.push_back(instr);
+                    updated_instructions.push_back(idiv_instr);
                 }
-            } else if (bin_instr.op == BinaryOp::Mult) {
-                // imul can't have a memory address as its destination
-                if (std::holds_alternative<Stack>(bin_instr.dst)) {
-                    updated_instructions.push_back(MovInstruction{
-                        .src = bin_instr.dst,
-                        .dst = Register::R11
-                    });
-                    updated_instructions.push_back(BinaryInstruction{
-                        .op = bin_instr.op,
-                        .src = bin_instr.src,
-                        .dst = Register::R11
-                    });
-                    updated_instructions.push_back(MovInstruction{
-                        .src = Register::R11,
-                        .dst = bin_instr.dst
-                    });
-                } else {
-                    updated_instructions.push_back(instr);
-                }
-            } else if (bin_instr.op == BinaryOp::Sal || bin_instr.op == BinaryOp::Sar) {
-                if (std::holds_alternative<Stack>(bin_instr.src)) {
-                    updated_instructions.push_back(MovInstruction{
-                        .src = bin_instr.src,
-                        .dst = Register::CX
-                    });
-                    updated_instructions.push_back(BinaryInstruction{
-                        .op = bin_instr.op,
-                        .src = Register::CL,
-                        .dst = bin_instr.dst
-                    });
-                } else {
-                    updated_instructions.push_back(instr);
-                }
-            }
-        } else {
-            updated_instructions.push_back(instr);
-        }
+            },
+            [&](BinaryInstruction& bin_instr) {
+                fix_binary_instruction(bin_instr, updated_instructions);
+            },
+            // nothing to fix
+            [&](RetInstruction& ret_instr) { updated_instructions.push_back(ret_instr); },
+            [&](UnaryInstruction& un_instr) { updated_instructions.push_back(un_instr); },
+            [&](CDQInstruction& cdq_instr) { updated_instructions.push_back(cdq_instr); },
+            [&](AllocateStackInstruction& stack_instr) { updated_instructions.push_back(stack_instr); },
+        }, instr);
     }
     asm_instructions = std::move(updated_instructions);
 }
@@ -257,7 +275,7 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
 
 Function AssemblyGen::generate_func(const tacky::FunctionDefinition& func_def) {
     std::vector<Instruction> asm_instructions;
-    // the value has to be sth which I don't have yet... so for now 0
+
     generate_asm_instructions(func_def.body, asm_instructions);
     replace_pseudoregisters(asm_instructions);
     asm_instructions.insert(asm_instructions.begin(), AllocateStackInstruction{ .value = (-1)*stack_offset_counter });
