@@ -1,5 +1,7 @@
 #include "code_emission.hpp"
 #include "assembly_constructs.hpp"
+#include "overloaded.hpp"
+#include <cassert>
 #include <string>
 #include <utility>
 #include <variant>
@@ -8,66 +10,66 @@
 using namespace code_emission;
 using namespace assembly_gen;
 
+std::string CodeEmitter::emit_register(const Register& reg) {
+    switch (reg) {
+        case Register::AX:
+            return "%eax";
+        case Register::R10:
+            return "%r10d";
+        case Register::CX:
+            return "%ecx";
+        case Register::CL:
+            return "%cl";
+        case Register::DX:
+            return "%edx";
+        case Register::R11:
+            return "%r11d";
+    }
+    std::unreachable();
+}
+
 std::string CodeEmitter::emit_operand(const Operand& operand) {
-    if (std::holds_alternative<ImmediateValue>(operand)) {
-        const ImmediateValue& imm_val = std::get<ImmediateValue>(operand);
-        return std::string("$" + std::to_string(imm_val.val));
-    }
-    else if (std::holds_alternative<Register>(operand)) {
-        const Register& reg = std::get<Register>(operand);
-        switch (reg) {
-            case Register::AX:
-                return "%eax";
-            case Register::R10:
-                return "%r10d";
-            case Register::CX:
-                return "%ecx";
-            case Register::CL:
-                return "%cl";
-            case Register::DX:
-                return "%edx";
-            case Register::R11:
-                return "%r11d";
-        }
-    }
-    else if (std::holds_alternative<Stack>(operand)) {
-        const Stack& stack_op = std::get<Stack>(operand);
-        return std::to_string(stack_op.value) + "(%rbp)";
-    }
-    else {
-        return "";
-    }
+    return std::visit(overloaded{
+        [](const ImmediateValue& imm_val) {
+            return "$" + std::to_string(imm_val.val);
+        },
+        [this](const Register& reg) {
+            return emit_register(reg);
+        },
+        [](const Stack& stack_op) {
+            return std::to_string(stack_op.value) + "(%rbp)";
+        },
+        [](const Pseudo&) -> std::string {
+            assert(false && "pseudo register survived until code emission");
+            std::unreachable();
+        },
+    }, operand);
 }
 
 std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
-    if (std::holds_alternative<MovInstruction>(instruction)) {
-        const MovInstruction& instr = std::get<MovInstruction>(instruction);
-        return "    movl    " + emit_operand(instr.src) + ", " + emit_operand(instr.dst) + "\n";
-    }
-    else if (std::holds_alternative<RetInstruction>(instruction)) {
-        return "    movq    %rbp, %rsp\n    popq    %rbp\n    ret\n";
-    }
-    else if (std::holds_alternative<UnaryInstruction>(instruction)) {
-        const UnaryInstruction& un_instr = std::get<UnaryInstruction>(instruction);
-        return "    " + emit_unary(un_instr.op) + "    " + emit_operand(un_instr.operand) + "\n";
-    }
-    else if (std::holds_alternative<AllocateStackInstruction>(instruction)) {
-        const AllocateStackInstruction& stack_instr = std::get<AllocateStackInstruction>(instruction);
-        return "    subq    $" + std::to_string(stack_instr.value) + ", %rsp\n";
-    }
-    else if (std::holds_alternative<BinaryInstruction>(instruction)) {
-        const auto& bin_instr = std::get<BinaryInstruction>(instruction);
-        return "    " + emit_binary(bin_instr.op) + "   " + emit_operand(bin_instr.src) + ", " + emit_operand(bin_instr.dst) + "\n";
-    } else if (std::holds_alternative<IdivInstruction>(instruction)){
-        const auto& idiv_instr = std::get<IdivInstruction>(instruction);
-        return "    idivl   " + emit_operand(idiv_instr.operand) + "\n";
-    } else if (std::holds_alternative<CDQInstruction>(instruction)) {
-        return "    cdq\n";
-    }
-    else {
-        std::unreachable();
-        return "";
-    }
+    return std::visit(overloaded{
+        [this](const MovInstruction& instr) {
+            return "    movl    " + emit_operand(instr.src) + ", " + emit_operand(instr.dst) + "\n";
+        },
+        [](const RetInstruction&) -> std::string {
+            return "    movq    %rbp, %rsp\n    popq    %rbp\n    ret\n";
+        },
+        [this](const UnaryInstruction& un_instr) {
+            return "    " + emit_unary(un_instr.op) + "    " + emit_operand(un_instr.operand) + "\n";
+        },
+        [](const AllocateStackInstruction& stack_instr) {
+            return "    subq    $" + std::to_string(stack_instr.value) + ", %rsp\n";
+        },
+        [this](const BinaryInstruction& bin_instr) {
+            return "    " + emit_binary(bin_instr.op) + "   " + emit_operand(bin_instr.src) + ", " + emit_operand(bin_instr.dst) + "\n";
+        },
+        [this](const IdivInstruction& idiv_instr) {
+            return "    idivl   " + emit_operand(idiv_instr.operand) + "\n";
+        },
+        [](const CDQInstruction&) -> std::string {
+            return "    cdq\n";
+        },
+    }, instruction);
 }
 
 std::string CodeEmitter::emit_unary(const UnaryOp& unary_op) {

@@ -11,6 +11,7 @@ class CodeEmitter {
         std::string emit_function(const Function& func);
         std::string emit_instruction(const Instruction& instruction);
         std::string emit_operand(const Operand& operand);
+        std::string emit_register(const Register& reg);
 
     public:
         std::string emit_program(const assembly_gen::Program& program);
