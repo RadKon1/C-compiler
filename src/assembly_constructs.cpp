@@ -53,6 +53,26 @@ BinaryOp AssemblyGen::generate_asm_binary_operators(const parser::BinaryOp& bin_
     }
 }
 
+ConditionalCode AssemblyGen::generate_conditional_code(const parser::BinaryOp& bin_op) {
+    switch (bin_op) {
+        case parser::BinaryOp::Equal:
+            return ConditionalCode::E;
+        case parser::BinaryOp::NotEqual:
+            return ConditionalCode::NE;
+        case parser::BinaryOp::LessThan:
+            return ConditionalCode::L;
+        case parser::BinaryOp::LessOrEqual:
+            return ConditionalCode::LE;
+        case parser::BinaryOp::GreaterThan:
+            return ConditionalCode::G;
+        case parser::BinaryOp::GreaterOrEqual:
+            return ConditionalCode::GE;
+        default:
+            assert(false && "not a comparison operator");
+            std::unreachable();
+    }
+}
+
 void AssemblyGen::generate_binary_instructions(const tacky::BinaryInstruction& bin_instr, std::vector<Instruction>& asm_instructions) {
     Operand src1_operand = generate_operands(bin_instr.src1);
     Operand src2_operand = generate_operands(bin_instr.src2);
@@ -88,6 +108,27 @@ void AssemblyGen::generate_binary_instructions(const tacky::BinaryInstruction& b
             });
             break;
         }
+        case parser::BinaryOp::Equal:
+        case parser::BinaryOp::NotEqual:
+        case parser::BinaryOp::LessThan:
+        case parser::BinaryOp::LessOrEqual:
+        case parser::BinaryOp::GreaterThan:
+        case parser::BinaryOp::GreaterOrEqual: {
+            // cmp src2, src1 sets flags based on src1 - src2
+            asm_instructions.push_back(CmpInstruction{
+                .src = src2_operand,
+                .dst = src1_operand
+            });
+            asm_instructions.push_back(MovInstruction{
+                .src = ImmediateValue{0},
+                .dst = dst_operand
+            });
+            asm_instructions.push_back(SetCCInstr{
+                .cond_code = generate_conditional_code(bin_instr.binary_op),
+                .operand = dst_operand
+            });
+            break;
+        }
         // default covers add, subtract, multiply and bitwise
         default: {
             asm_instructions.push_back(MovInstruction{
@@ -114,24 +155,72 @@ void AssemblyGen::generate_asm_instructions(const std::vector<tacky::Instruction
             [&](const tacky::UnaryInstruction& un_instr) {
                 Operand src_operand = generate_operands(un_instr.src);
                 Operand dst_operand = generate_operands(un_instr.dst);
-                asm_instructions.push_back(MovInstruction{
-                    .src = src_operand,
-                    .dst = dst_operand
-                });
-                asm_instructions.push_back(UnaryInstruction{
-                    .op = generate_asm_arithmetic_operators(un_instr.unary_op),
-                    .operand = dst_operand
-                });
+                if (un_instr.unary_op == parser::UnaryOp::Not) {
+                    asm_instructions.push_back(CmpInstruction{
+                        .src = ImmediateValue{0},
+                        .dst = src_operand
+                    });
+                    asm_instructions.push_back(MovInstruction{
+                        .src = ImmediateValue{0},
+                        .dst = dst_operand
+                    });
+                    asm_instructions.push_back(SetCCInstr{
+                        .cond_code = ConditionalCode::E,
+                        .operand = dst_operand
+                    });
+                } else {
+                    asm_instructions.push_back(MovInstruction{
+                        .src = src_operand,
+                        .dst = dst_operand
+                    });
+                    asm_instructions.push_back(UnaryInstruction{
+                        .op = generate_asm_arithmetic_operators(un_instr.unary_op),
+                        .operand = dst_operand
+                    });
+                }
+
             },
             [&](const tacky::BinaryInstruction& bin_instr) {
                 generate_binary_instructions(bin_instr, asm_instructions);
             },
-            // TODO: assembly generation for logical operators
-            [](const tacky::Copy&)          { assert(false && "Copy not supported in assembly gen yet"); },
-            [](const tacky::Jump&)          { assert(false && "Jump not supported in assembly gen yet"); },
-            [](const tacky::JumpIfZero&)    { assert(false && "JumpIfZero not supported in assembly gen yet"); },
-            [](const tacky::JumpIfNotZero&) { assert(false && "JumpIfNotZero not supported in assembly gen yet"); },
-            [](const tacky::Label&)         { assert(false && "Label not supported in assembly gen yet"); },
+            [&](const tacky::Copy& cp_instr)          {
+                asm_instructions.push_back(MovInstruction{
+                    .src = generate_operands(cp_instr.src),
+                    .dst = generate_operands(cp_instr.dst)
+                });
+            },
+            [&](const tacky::Jump& jmp_instr)          {
+                asm_instructions.push_back(JmpInstruction{
+                    .id = Identifier{ jmp_instr.target.val }
+                });
+            },
+            [&](const tacky::JumpIfZero& jmp_z_instr)    {
+                Operand dst_operand = generate_operands(jmp_z_instr.condition);
+                asm_instructions.push_back(CmpInstruction{
+                    .src = ImmediateValue{0},
+                    .dst = dst_operand
+                });
+                asm_instructions.push_back(JmpCCInstr{
+                    .cond_code = ConditionalCode::E,
+                    .id = Identifier{ jmp_z_instr.target.val }
+                });
+            },
+            [&](const tacky::JumpIfNotZero& jmp_nz_instr) {
+                Operand dst_operand = generate_operands(jmp_nz_instr.condition);
+                asm_instructions.push_back(CmpInstruction{
+                    .src = ImmediateValue{0},
+                    .dst = dst_operand
+                });
+                asm_instructions.push_back(JmpCCInstr{
+                    .cond_code = ConditionalCode::NE,
+                    .id = Identifier{ jmp_nz_instr.target.val }
+                });
+            },
+            [&](const tacky::Label& label_instr)         {
+                asm_instructions.push_back(LabelInstruction{
+                    .id = Identifier{ label_instr.id.val }
+                });
+            },
         }, instr);
     }
 }
@@ -167,10 +256,21 @@ void AssemblyGen::replace_pseudoregisters(std::vector<Instruction>& asm_instruct
             [this](IdivInstruction& idiv_instr) {
                 replace_operand(idiv_instr.operand);
             },
+            [this](SetCCInstr& set_cc_instr) {
+                replace_operand(set_cc_instr.operand);
+            },
+            [this](CmpInstruction& cmp_instr) {
+                replace_operand(cmp_instr.src);
+                replace_operand(cmp_instr.dst);
+            },
             // no operands to replace
+
             [](RetInstruction&) {},
             [](CDQInstruction&) {},
             [](AllocateStackInstruction&) {},
+            [](JmpInstruction&) {},
+            [](JmpCCInstr&) {},
+            [](LabelInstruction&) {},
         }, instr);
     }
 }
@@ -227,6 +327,33 @@ void AssemblyGen::fix_binary_instruction(const BinaryInstruction& bin_instr, std
     updated_instructions.push_back(bin_instr);
 }
 
+void AssemblyGen::fix_cmp_instructions(const CmpInstruction& cmp_instr, std::vector<Instruction>& updated_instructions) {
+    if (std::holds_alternative<Stack>(cmp_instr.src) && std::holds_alternative<Stack>(cmp_instr.dst)) {
+        updated_instructions.push_back(MovInstruction{
+            .src = cmp_instr.src,
+            .dst = Register::R10
+        });
+        updated_instructions.push_back(CmpInstruction{
+            .src = Register::R10,
+            .dst = cmp_instr.dst
+        });
+        return;
+    }
+    if (std::holds_alternative<ImmediateValue>(cmp_instr.dst)) {
+        updated_instructions.push_back(MovInstruction{
+            .src = cmp_instr.dst,
+            .dst = Register::R11
+        });
+        updated_instructions.push_back(CmpInstruction{
+            .src = cmp_instr.src,
+            .dst = Register::R11
+        });
+        return;
+    }
+    // nothing to fix
+    updated_instructions.push_back(cmp_instr);
+}
+
 void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
     std::vector<Instruction> updated_instructions{};
     for (auto& instr : asm_instructions) {
@@ -262,11 +389,18 @@ void AssemblyGen::fix_instructions(std::vector<Instruction>& asm_instructions) {
             [&](BinaryInstruction& bin_instr) {
                 fix_binary_instruction(bin_instr, updated_instructions);
             },
+            [&](CmpInstruction& cmp_instr) {
+                fix_cmp_instructions(cmp_instr, updated_instructions);
+            },
             // nothing to fix
             [&](RetInstruction& ret_instr) { updated_instructions.push_back(ret_instr); },
             [&](UnaryInstruction& un_instr) { updated_instructions.push_back(un_instr); },
             [&](CDQInstruction& cdq_instr) { updated_instructions.push_back(cdq_instr); },
             [&](AllocateStackInstruction& stack_instr) { updated_instructions.push_back(stack_instr); },
+            [&](JmpInstruction& jmp_instr) { updated_instructions.push_back(jmp_instr); },
+            [&](JmpCCInstr& jmpcc_instr) {updated_instructions.push_back(jmpcc_instr); },
+            [&](SetCCInstr& setcc_instr) {updated_instructions.push_back(setcc_instr); },
+            [&](LabelInstruction& lbl_instr) { updated_instructions.push_back(lbl_instr); },
         }, instr);
     }
     asm_instructions = std::move(updated_instructions);
