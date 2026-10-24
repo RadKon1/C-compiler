@@ -33,7 +33,6 @@ enum class Register {
     AX,
     DX,
     CX,
-    CL,
     R10,
     R11,
 };

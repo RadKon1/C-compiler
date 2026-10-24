@@ -10,31 +10,30 @@
 using namespace code_emission;
 using namespace assembly_gen;
 
-std::string CodeEmitter::emit_register(const Register& reg) {
+std::string CodeEmitter::emit_register(const Register& reg, OperandSize size) {
+    bool one_byte = (size == OperandSize::OneByte);
     switch (reg) {
         case Register::AX:
-            return "%eax";
+            return one_byte ? "%al" : "%eax";
         case Register::R10:
-            return "%r10d";
+            return one_byte ? "%r10b" : "%r10d";
         case Register::CX:
-            return "%ecx";
-        case Register::CL:
-            return "%cl";
+            return one_byte ? "%cl" : "%ecx";
         case Register::DX:
-            return "%edx";
+            return one_byte ? "%dl" : "%edx";
         case Register::R11:
-            return "%r11d";
+            return one_byte ? "%r11b" : "%r11d";
     }
     std::unreachable();
 }
 
-std::string CodeEmitter::emit_operand(const Operand& operand) {
+std::string CodeEmitter::emit_operand(const Operand& operand, OperandSize size) {
     return std::visit(overloaded{
         [](const ImmediateValue& imm_val) {
             return "$" + std::to_string(imm_val.val);
         },
-        [this](const Register& reg) {
-            return emit_register(reg);
+        [this, size](const Register& reg) {
+            return emit_register(reg, size);
         },
         [](const Stack& stack_op) {
             return std::to_string(stack_op.value) + "(%rbp)";
@@ -44,6 +43,24 @@ std::string CodeEmitter::emit_operand(const Operand& operand) {
             std::unreachable();
         },
     }, operand);
+}
+
+std::string CodeEmitter::emit_cond_code(ConditionalCode cond_code) {
+    switch (cond_code) {
+        case ConditionalCode::E:
+            return "e";
+        case ConditionalCode::NE:
+            return "ne";
+        case ConditionalCode::G:
+            return "g";
+        case ConditionalCode::GE:
+            return "ge";
+        case ConditionalCode::L:
+            return "l";
+        case ConditionalCode::LE:
+            return "le";
+    }
+    std::unreachable();
 }
 
 std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
@@ -61,7 +78,9 @@ std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
             return "    subq    $" + std::to_string(stack_instr.value) + ", %rsp\n";
         },
         [this](const BinaryInstruction& bin_instr) {
-            return "    " + emit_binary(bin_instr.op) + "   " + emit_operand(bin_instr.src) + ", " + emit_operand(bin_instr.dst) + "\n";
+            bool is_shift = bin_instr.op == BinaryOp::Sal || bin_instr.op == BinaryOp::Sar;
+            OperandSize op_size = (is_shift) ? OperandSize::OneByte : OperandSize::FourBytes;
+            return "    " + emit_binary(bin_instr.op) + "   " + emit_operand(bin_instr.src, op_size) + ", " + emit_operand(bin_instr.dst) + "\n";
         },
         [this](const IdivInstruction& idiv_instr) {
             return "    idivl   " + emit_operand(idiv_instr.operand) + "\n";
@@ -69,6 +88,22 @@ std::string CodeEmitter::emit_instruction(const Instruction& instruction) {
         [](const CDQInstruction&) -> std::string {
             return "    cdq\n";
         },
+        [this](const CmpInstruction& cmp_instr) {
+            return "    cmpl    " + emit_operand(cmp_instr.src) + ", " + emit_operand(cmp_instr.dst) + "\n";
+        },
+        [](const JmpInstruction& jmp_instr) {
+            return "    jmp     L" + jmp_instr.id.val + "\n";
+        },
+        [this](const JmpCCInstr& jmpcc_instr) {
+            return "    j" + emit_cond_code(jmpcc_instr.cond_code) + "    L" + jmpcc_instr.id.val + "\n";
+        },
+        [this](const SetCCInstr& setcc_instr) {
+            return "    set" + emit_cond_code(setcc_instr.cond_code) + "    " + emit_operand(setcc_instr.operand, OperandSize::OneByte) + "\n";
+        },
+        [](const LabelInstruction& lbl_instr) {
+            return "L" + lbl_instr.id.val + ":\n";
+        }
+
     }, instruction);
 }
 

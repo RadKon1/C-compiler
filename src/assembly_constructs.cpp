@@ -317,7 +317,7 @@ void AssemblyGen::fix_binary_instruction(const BinaryInstruction& bin_instr, std
             });
             updated_instructions.push_back(BinaryInstruction{
                 .op = bin_instr.op,
-                .src = Register::CL,
+                .src = Register::CX,
                 .dst = bin_instr.dst
             });
             return;
