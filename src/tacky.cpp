@@ -109,7 +109,6 @@ FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
 }
 
 TackyProgram TackyGenerator::emit_tacky(const parser::Program& program) {
-    temp_counter = 0;
     label_counter = 0;
     return TackyProgram { .func = emit_func(program.func)};
 }

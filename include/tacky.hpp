@@ -2,6 +2,7 @@
 #include <vector>
 #include <variant>
 #include "parser.hpp"
+#include "semantic_analysis.hpp"
 
 
 namespace tacky {
@@ -74,7 +75,7 @@ struct TackyProgram {
 
 class TackyGenerator {
     private:
-        int temp_counter;
+        int temp_counter = temporary_variable_counter;
         int label_counter;
         Variable make_temporary();
 
