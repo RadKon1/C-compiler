@@ -101,7 +101,7 @@ void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<I
     }
 }
 
-FunctionDefinition TackyGenerator::emit_func(const parser::FunctionDefinition& func_def) {
+FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
     std::vector<Instruction> instructions{};
     emit_statement(func_def.function_body, instructions);
 

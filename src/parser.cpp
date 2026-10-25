@@ -2,13 +2,22 @@
 #include "parser.hpp"
 #include "lexer.hpp"
 #include <memory>
+#include <optional>
+#include <stdexcept>
+#include <cassert>
+#include <string>
 
 constexpr bool DEBUG = false;
 
 using namespace parser;
 
 const TokenData& Parser::current() const {
-    return m_tokens[cursor];
+    if (cursor < m_tokens.size()) {
+        return m_tokens[cursor];
+    } else {
+        throw std::runtime_error("Runtime error - out of bounds");
+    }
+
 }
 const TokenData& Parser::advance() {
     return m_tokens[cursor++];
@@ -17,7 +26,10 @@ const TokenData& Parser::expect(Token expected) {
     if (DEBUG) {
         std::cout << "current: " << static_cast<int>(current().token_type) << ", expected: " << static_cast<int>(expected) << std::endl;
     }
-    assert(current().token_type == expected);
+    if (current().token_type != expected) {
+        throw std::runtime_error("Syntax error: expected " + std::string(to_string(expected)) +
+                                 ", got '" + current().val + "'");
+    }
     return advance();
 }
 
@@ -59,6 +71,8 @@ PrecedenceLevel Parser::precedence(Token token) {
             return 10;
         case Token::tok_double_pipe:
             return 5;
+        case Token::tok_assign:
+            return 1;
         default:
             assert(false && "token is not a binary operator");
             std::unreachable();
@@ -74,7 +88,8 @@ bool is_binary_op(Token token) {
             token == Token::tok_less_than || token == Token::tok_less_than_eq ||
             token == Token::tok_greater_than || token == Token::tok_greater_than_eq ||
             token == Token::tok_equal_to || token == Token::tok_not_equal_to ||
-            token == Token::tok_double_ampersand || token == Token::tok_double_pipe;
+            token == Token::tok_double_ampersand || token == Token::tok_double_pipe ||
+            token == Token::tok_assign;
 }
 
 ConstIntLiteralExpr Parser::parse_int_expr() {
@@ -172,13 +187,23 @@ Expr Parser::parse_expression(PrecedenceLevel min_precedence) {
     Expr left = parse_factor();
     while ((is_binary_op(current().token_type) &&
         (precedence(current().token_type) >= min_precedence))) {
-        PrecedenceLevel prec = precedence(current().token_type);
-        BinaryOp bin_op = parse_binary_op();
-        Expr right = parse_expression(prec + 1);
-        left = BinaryExpr{ .op = bin_op,
-            .expr_l = std::make_unique<Expr>(std::move(left)),
-            .expr_r = std::make_unique<Expr>(std::move(right))
-        };
+        if (current().token_type == Token::tok_assign) {
+            PrecedenceLevel prec = precedence(current().token_type);
+            expect(Token::tok_assign);
+            Expr right = parse_expression(prec);
+            left = AssignmentExpr{
+                .lvalue = std::make_unique<Expr>(std::move(left)),
+                .rvalue = std::make_unique<Expr>(std::move(right))
+            };
+        } else {
+            PrecedenceLevel prec = precedence(current().token_type);
+            BinaryOp bin_op = parse_binary_op();
+            Expr right = parse_expression(prec + 1);
+            left = BinaryExpr{ .op = bin_op,
+                .expr_l = std::make_unique<Expr>(std::move(left)),
+                .expr_r = std::make_unique<Expr>(std::move(right))
+            };
+        }
     }
     return left;
 }
@@ -186,6 +211,8 @@ Expr Parser::parse_expression(PrecedenceLevel min_precedence) {
 Expr Parser::parse_factor() {
     if (current().token_type == Token::tok_constant) {
         return parse_int_expr();
+    } else if (current().token_type == Token::tok_identifier) {
+        return VarExpr{ .id = parse_identifier() };
     } else if (is_unary_token(current().token_type)) {
         return parse_unary_expr();
     } else if (current().token_type == Token::tok_lparen) {
@@ -194,20 +221,43 @@ Expr Parser::parse_factor() {
         expect(Token::tok_rparen);
         return expression;
     } else {
-        std::cerr << "Syntax error: " << std::endl;
-        assert(false);
-        std::unreachable();
+        throw std::runtime_error("Syntax error: expected expression, got '" + current().val + "'");
     }
 }
 
 Statement Parser::parse_statement() {
-    expect(Token::tok_ret);
+    if (current().token_type == Token::tok_ret) {
+        expect(Token::tok_ret);
 
-    Expr expr = parse_expression(0);
+        Expr expr = parse_expression(0);
 
+        expect(Token::tok_semicolon);
+
+        return Statement{ReturnStatement{ .return_expr = std::move(expr) }};
+    } else if (current().token_type == Token::tok_semicolon) {
+        expect(Token::tok_semicolon);
+        return NullStatement{};
+    } else {
+        // here the case of <exp> ";"
+        Expr expr = parse_expression(0);
+        expect(Token::tok_semicolon);
+        return  ExpressionStatement{ .expression = std::move(expr) };
+    }
+
+}
+
+Declaration Parser::parse_declaration() {
+    expect(Token::tok_type);
+    Identifier ident = parse_identifier();
+
+    std::optional<Expr> init;
+    if (current().token_type == Token::tok_assign) {
+        expect(Token::tok_assign);
+        init = parse_expression(0);
+    }
     expect(Token::tok_semicolon);
 
-    return Statement{ReturnStatement{ .return_expr = std::move(expr) }};
+    return Declaration{ .id = ident, .init = std::move(init) };
 }
 
 Identifier Parser::parse_identifier() {
@@ -215,8 +265,15 @@ Identifier Parser::parse_identifier() {
     return Identifier{ .val = expected_token.val };
 }
 
+BlockItem Parser::parse_block_item() {
+    if (current().token_type == Token::tok_type && current().val == "int") {
+        return parse_declaration();
+    } else {
+        return parse_statement();
+    }
+}
 
-FunctionDefinition Parser::parse_function() {
+Function Parser::parse_function() {
     expect(Token::tok_type);
 
     Identifier ident = parse_identifier();
@@ -230,16 +287,23 @@ FunctionDefinition Parser::parse_function() {
 
     expect(Token::tok_lbrace);
 
-    Statement statement = parse_statement();
+    std::vector<BlockItem> func_body{};
 
+    while (current().token_type != Token::tok_rbrace) {
+        BlockItem next_block_item = parse_block_item();
+        func_body.push_back(std::move(next_block_item));
+    }
     expect(Token::tok_rbrace);
 
-    return FunctionDefinition{ .function_name = ident, .function_body = std::move(statement) };
+    return Function{ .function_name = ident, .body = std::move(func_body) };
 }
 
 Program Parser::parse_program() {
-    FunctionDefinition func = parse_function();
+    Function func = parse_function();
 
-    assert(cursor == m_tokens.size());
-    return Program { .func = std::move(func) };
+    if (cursor != m_tokens.size()) {
+        throw std::runtime_error("Syntax error: unexpected tokens after end of function, starting at '" +
+                                 m_tokens[cursor].val + "'");
+    }
+    return Program { .func_definition = std::move(func) };
 }

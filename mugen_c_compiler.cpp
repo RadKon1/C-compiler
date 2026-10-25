@@ -4,6 +4,8 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <exception>
+#include <optional>
 #include "assembly_constructs.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
@@ -90,19 +92,26 @@ int main(int argc, char *argv[]) {
 
 
 
-    // lexer
-    Lexer lexer(source_code.c_str());
-    std::vector<TokenData> tokens = lexer.lex();
-    // lexer.print_tokens();
+    std::vector<TokenData> tokens;
+    std::optional<parser::Program> parser_prog;
+    try {
+        // lexer
+        Lexer lexer(source_code.c_str());
+        tokens = lexer.lex();
+        // lexer.print_tokens();
 
-    if (compilation_step == CompilationStep::Lex) {
-        return 0;
+        if (compilation_step == CompilationStep::Lex) {
+            return 0;
+        }
+
+        // parsing
+
+        Parser parser(tokens);
+        parser_prog = parser.parse_program();
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
     }
-
-    // parsing
-
-    Parser parser(tokens);
-    parser::Program parser_prog = parser.parse_program();
 
     if (compilation_step == CompilationStep::Parse) {
         return 0;
@@ -111,7 +120,7 @@ int main(int argc, char *argv[]) {
     // tacky
 
     tacky::TackyGenerator tacky_gen;
-    auto tacky_program = tacky_gen.emit_tacky(parser_prog);
+    auto tacky_program = tacky_gen.emit_tacky(*parser_prog);
 
     if (compilation_step == CompilationStep::Tacky) {
         return 0;
