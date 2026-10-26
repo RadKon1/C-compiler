@@ -9,6 +9,7 @@
 #include "assembly_constructs.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
+#include "semantic_analysis.hpp"
 #include "tacky.hpp"
 #include "code_emission.hpp"
 
@@ -19,6 +20,7 @@ using namespace tacky;
 enum class CompilationStep {
     Lex,
     Parse,
+    Semantic_analysis,
     Tacky,
     Codegen,
 };
@@ -115,6 +117,15 @@ int main(int argc, char *argv[]) {
 
     if (compilation_step == CompilationStep::Parse) {
         return 0;
+    }
+
+    try {
+        // semantic analysis
+        auto s_m = SemanticAnalyser();
+        s_m.AnalyseProgramSemantics(*parser_prog);
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
     }
 
     // tacky

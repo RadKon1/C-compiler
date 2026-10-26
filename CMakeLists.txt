@@ -21,6 +21,7 @@ add_executable(
   src/assembly_constructs.cpp
   src/code_emission.cpp
   src/tacky.cpp
+  src/semantic_analysis.cpp
 )
 
 target_include_directories(mugen_c_compiler PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

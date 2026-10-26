@@ -74,7 +74,7 @@ Value TackyGenerator::emit_binary_expression(const parser::BinaryExpr& bin_expr,
 }
 
 Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Instruction>& instructions) {
-    return std::visit(overloaded{
+    return std::visit<Value>(overloaded{
         [&](const parser::UnaryExpr& un_expr) -> Value {
             Value sorc = emit_expression(*un_expr.expr, instructions);
             Value dest = make_temporary();
@@ -87,28 +87,62 @@ Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Inst
         [&](const parser::BinaryExpr& bin_expr) -> Value {
             return emit_binary_expression(bin_expr, instructions);
         },
+        [](const parser::VarExpr& var_expr) {
+            return Variable{ .id = var_expr.id };
+        },
+        [&](const parser::AssignmentExpr& as_expr) {
+            // not sure we need to call another emit_expression,
+            // because we know the lvalue is a VarExpr so maybe just get it using std::get?
+            const auto& var_expr = std::get<parser::VarExpr>(*as_expr.lvalue);
+            auto var = Variable{ .id = var_expr.id };
+            auto result = emit_expression(*as_expr.rvalue, instructions);
+            instructions.push_back(Copy{ .src = result, .dst = var });
+            return var;
+        }
     }, expr);
 }
 
 
 void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<Instruction>& instructions) {
-    if (auto* ret_stmt = std::get_if<parser::ReturnStatement>(&stmt)) {
-        Value value = emit_expression(ret_stmt->return_expr, instructions);
-
-        instructions.push_back(RetInstruction{ .val = value });
-    } else {
-        assert(false && "Unsupervised statement found");
+    std::visit(overloaded{
+        [&](const parser::ReturnStatement& ret_stmt) {
+            Value value = emit_expression(ret_stmt.return_expr, instructions);
+            instructions.push_back(RetInstruction{ .val = value });
+        },
+        [&](const parser::ExpressionStatement& expr_stmt) {
+            // evaluate for side effects (e.g. assignment), the result is discarded
+            emit_expression(expr_stmt.expression, instructions);
+        },
+        [](const parser::NullStatement&) {
+            // nothing to emit
+        },
+    }, stmt);
+}
+void TackyGenerator::emit_declaration(const parser::Declaration& decl, std::vector<Instruction>& instructions) {
+    if (decl.init != std::nullopt) {
+        Value init = emit_expression(*decl.init, instructions);
+        instructions.push_back(Copy{ .src = init, .dst = Variable{decl.id} });
     }
 }
-
 FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
     std::vector<Instruction> instructions{};
-    emit_statement(func_def.function_body, instructions);
-
+    for (const auto& block_item : func_def.body) {
+        std::visit(overloaded{
+            [&](const parser::Statement& stmt) {
+                emit_statement(stmt, instructions);
+            },
+            [&](const parser::Declaration& decl) {
+                emit_declaration(decl, instructions);
+            }
+        }, block_item);
+    }
+    // here as suggested we add a ret 0 instruction to go with C standard for main instruction
+    // this of course will be changed later on
+    instructions.push_back(RetInstruction{ .val = IntConstant{0} });
     return FunctionDefinition{.id = func_def.function_name, .body = std::move(instructions)};
 }
 
 TackyProgram TackyGenerator::emit_tacky(const parser::Program& program) {
     label_counter = 0;
-    return TackyProgram { .func = emit_func(program.func)};
+    return TackyProgram { .func = emit_func(program.func_definition)};
 }
