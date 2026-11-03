@@ -40,6 +40,12 @@ enum class Token {
     tok_assign,
     tok_equal_to,
     tok_not_equal_to,
+
+    // conditionals
+    tok_if,
+    tok_else,
+    tok_question_mark,
+    tok_colon,
 };
 
 bool is_unary_token(Token token);
@@ -78,6 +84,10 @@ constexpr std::string_view to_string(Token token) noexcept {
         case Token::tok_assign:            return "tok_assign";
         case Token::tok_equal_to:          return "tok_equal_to";
         case Token::tok_not_equal_to:      return "tok_not_equal_to";
+        case Token::tok_if:                return "tok_if";
+        case Token::tok_else:              return "tok_else";
+        case Token::tok_question_mark:     return "tok_question_mark";
+        case Token::tok_colon:             return "tok_colon";
     }
     return "unknown_token";
 }

@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <iostream>
 #include "parser.hpp"
 #include "lexer.hpp"
@@ -71,6 +72,8 @@ PrecedenceLevel Parser::precedence(Token token) {
             return 10;
         case Token::tok_double_pipe:
             return 5;
+        case Token::tok_question_mark:
+            return 3;
         case Token::tok_assign:
             return 1;
         default:
@@ -89,7 +92,7 @@ bool is_binary_op(Token token) {
             token == Token::tok_greater_than || token == Token::tok_greater_than_eq ||
             token == Token::tok_equal_to || token == Token::tok_not_equal_to ||
             token == Token::tok_double_ampersand || token == Token::tok_double_pipe ||
-            token == Token::tok_assign;
+            token == Token::tok_assign || token == Token::tok_question_mark;
 }
 
 ConstIntLiteralExpr Parser::parse_int_expr() {
@@ -195,6 +198,16 @@ Expr Parser::parse_expression(PrecedenceLevel min_precedence) {
                 .lvalue = std::make_unique<Expr>(std::move(left)),
                 .rvalue = std::make_unique<Expr>(std::move(right))
             };
+        } else if (current().token_type == Token::tok_question_mark) {
+            PrecedenceLevel prec = precedence(current().token_type);
+            expect(Token::tok_question_mark);
+            Expr middle = parse_expression(0);
+            expect(Token::tok_colon);
+            Expr right = parse_expression(prec);
+            left = ConditionalExpr{
+                .condition = std::make_unique<Expr>(std::move(left)),
+                .left = std::make_unique<Expr>(std::move(middle)),
+                .right = std::make_unique<Expr>(std::move(right))};
         } else {
             PrecedenceLevel prec = precedence(current().token_type);
             BinaryOp bin_op = parse_binary_op();
@@ -237,6 +250,24 @@ Statement Parser::parse_statement() {
     } else if (current().token_type == Token::tok_semicolon) {
         expect(Token::tok_semicolon);
         return NullStatement{};
+    } else if (current().token_type == Token::tok_if) {
+        expect(Token::tok_if);
+
+        expect(Token::tok_lparen);
+        Expr condition = parse_expression(0);
+        expect(Token::tok_rparen);
+
+        Statement then_stmt = parse_statement();
+
+        std::unique_ptr<Statement> else_stmt = nullptr;
+        if (current().token_type == Token::tok_else) {
+            expect(Token::tok_else);
+            else_stmt = std::make_unique<Statement>(parse_statement());
+        }
+        return IfStatement{
+            .condition = std::move(condition),
+            .then_branch = std::make_unique<Statement>(std::move(then_stmt)),
+            .else_branch = std::move(else_stmt)};
     } else {
         // here the case of <exp> ";"
         Expr expr = parse_expression(0);

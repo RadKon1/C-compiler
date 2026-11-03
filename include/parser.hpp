@@ -49,10 +49,11 @@ struct UnaryExpr;
 struct BinaryExpr;
 struct VarExpr;
 struct AssignmentExpr;
+struct ConditionalExpr;
 
 
 using Expr = std::variant<ConstIntLiteralExpr, UnaryExpr, BinaryExpr,
-VarExpr, AssignmentExpr>;
+VarExpr, AssignmentExpr, ConditionalExpr>;
 
 struct ConstIntLiteralExpr {
     int val;
@@ -78,14 +79,21 @@ struct AssignmentExpr {
     std::unique_ptr<Expr> rvalue;
 };
 
+struct ConditionalExpr {
+    std::unique_ptr<Expr> condition;
+    std::unique_ptr<Expr> left;
+    std::unique_ptr<Expr> right;
+};
+
 
 
 
 struct ReturnStatement;
 struct ExpressionStatement;
 struct NullStatement;
+struct IfStatement;
 
-using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement>;
+using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement, IfStatement>;
 
 struct ReturnStatement {
     Expr return_expr;
@@ -94,7 +102,11 @@ struct ExpressionStatement {
     Expr expression;
 };
 struct NullStatement {};
-
+struct IfStatement {
+    Expr condition;
+    std::unique_ptr<Statement> then_branch;
+    std::unique_ptr<Statement> else_branch;
+};
 
 struct Declaration {
     Identifier id;
