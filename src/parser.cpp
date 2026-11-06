@@ -257,12 +257,16 @@ Statement Parser::parse_statement() {
         Expr condition = parse_expression(0);
         expect(Token::tok_rparen);
 
+        expect(Token::tok_lbrace);
         Statement then_stmt = parse_statement();
+        expect(Token::tok_rbrace);
 
         std::unique_ptr<Statement> else_stmt = nullptr;
         if (current().token_type == Token::tok_else) {
             expect(Token::tok_else);
+            expect(Token::tok_lbrace);
             else_stmt = std::make_unique<Statement>(parse_statement());
+            expect(Token::tok_rbrace);
         }
         return IfStatement{
             .condition = std::move(condition),

@@ -91,13 +91,31 @@ Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Inst
             return Variable{ .id = var_expr.id };
         },
         [&](const parser::AssignmentExpr& as_expr) {
-            // not sure we need to call another emit_expression,
-            // because we know the lvalue is a VarExpr so maybe just get it using std::get?
             const auto& var_expr = std::get<parser::VarExpr>(*as_expr.lvalue);
             auto var = Variable{ .id = var_expr.id };
             auto result = emit_expression(*as_expr.rvalue, instructions);
             instructions.push_back(Copy{ .src = result, .dst = var });
             return var;
+        },
+        [&](const parser::ConditionalExpr& cond_expr) -> Value {
+            auto e2_label = parser::Identifier{"cond_e2" + std::to_string(label_counter)};
+            label_counter++;
+            auto end_label = parser::Identifier{"cond_end" + std::to_string(label_counter)};
+            label_counter++;
+            Value result = make_temporary();
+
+            auto c = emit_expression(*cond_expr.condition, instructions);
+            instructions.push_back(JumpIfZero{ .condition = c, .target = e2_label });
+
+            auto v1 = emit_expression(*cond_expr.left, instructions);
+            instructions.push_back(Copy{ .src = v1, .dst = result });
+            instructions.push_back(Jump{ .target = end_label });
+            instructions.push_back(Label{ .id = e2_label });
+
+            auto v2 = emit_expression(*cond_expr.right, instructions);
+            instructions.push_back(Copy{ .src = v2, .dst = result });
+            instructions.push_back(Label{ .id = end_label });
+            return result;
         }
     }, expr);
 }
@@ -114,8 +132,27 @@ void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<I
             emit_expression(expr_stmt.expression, instructions);
         },
         [](const parser::NullStatement&) {
-            // nothing to emit
         },
+        [&](const parser::IfStatement& if_stmt) {
+            auto else_label = parser::Identifier{"if_else" + std::to_string(label_counter)};
+            label_counter++;
+            auto end_label = parser::Identifier{"if_end" + std::to_string(label_counter)};
+            label_counter++;
+
+            auto cond = emit_expression(if_stmt.condition, instructions);
+            if (!if_stmt.else_branch) {
+                instructions.push_back(JumpIfZero{ .condition = cond, .target = end_label });
+                emit_statement(*if_stmt.then_branch, instructions);
+                instructions.push_back(Label{ .id = end_label });
+                return;
+            }
+            instructions.push_back(JumpIfZero{ .condition = cond, .target = else_label });
+            emit_statement(*if_stmt.then_branch, instructions);
+            instructions.push_back(Jump{ .target = end_label });
+            instructions.push_back(Label{ .id = else_label });
+            emit_statement(*if_stmt.else_branch, instructions);
+            instructions.push_back(Label{ .id = end_label });
+        }
     }, stmt);
 }
 void TackyGenerator::emit_declaration(const parser::Declaration& decl, std::vector<Instruction>& instructions) {
