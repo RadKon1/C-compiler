@@ -54,6 +54,13 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
                 .expr_r = std::make_unique<Expr>(resolve_expression(*bin_expr.expr_r)),
             };
         },
+        [this](ConditionalExpr& cond_expr) {
+            return ConditionalExpr{
+                .condition = std::make_unique<Expr>(resolve_expression(*cond_expr.condition)),
+                .left = std::make_unique<Expr>(resolve_expression(*cond_expr.left)),
+                .right = std::make_unique<Expr>(resolve_expression(*cond_expr.right))
+            };
+        }
     }, expr);
 }
 
@@ -68,7 +75,16 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
             return ExpressionStatement{
                 .expression = resolve_expression(expr_stmt.expression) };
         },
-        [](NullStatement) { return NullStatement{}; }
+        [](NullStatement) { return NullStatement{}; },
+        [this](IfStatement& if_stmt) {
+            return IfStatement{
+                .condition = resolve_expression(if_stmt.condition),
+                .then_branch = std::make_unique<Statement>(resolve_statement(*if_stmt.then_branch)),
+                .else_branch = if_stmt.else_branch
+                    ? std::make_unique<Statement>(resolve_statement(*if_stmt.else_branch))
+                    : nullptr
+            };
+        }
     }, stmt);
 }
 
