@@ -92,8 +92,9 @@ struct ReturnStatement;
 struct ExpressionStatement;
 struct NullStatement;
 struct IfStatement;
+struct CompoundStatement;
 
-using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement, IfStatement>;
+using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement, IfStatement, CompoundStatement>;
 
 struct ReturnStatement {
     Expr return_expr;
@@ -116,9 +117,17 @@ struct Declaration {
 
 using BlockItem = std::variant<Statement, Declaration>;
 
+struct Block {
+    std::vector<BlockItem> block_items;
+};
+
+struct CompoundStatement {
+    Block block;
+};
+
 struct Function {
     Identifier function_name;
-    std::vector<BlockItem> body;
+    Block body;
 };
 
 
@@ -152,6 +161,7 @@ class Parser {
         Declaration parse_declaration();
         Identifier parse_identifier();
         BlockItem parse_block_item();
+        Block parse_block();
         Function parse_function();
     public:
         explicit Parser(const std::vector<TokenData>& tokens) : m_tokens(tokens) {}

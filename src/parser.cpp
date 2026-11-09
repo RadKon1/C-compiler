@@ -257,27 +257,23 @@ Statement Parser::parse_statement() {
         Expr condition = parse_expression(0);
         expect(Token::tok_rparen);
 
-        expect(Token::tok_lbrace);
         Statement then_stmt = parse_statement();
-        expect(Token::tok_rbrace);
 
         std::unique_ptr<Statement> else_stmt = nullptr;
         if (current().token_type == Token::tok_else) {
             expect(Token::tok_else);
-            if (current().token_type == Token::tok_if) {
-                else_stmt = std::make_unique<Statement>(parse_statement());
-
-            } else {
-                expect(Token::tok_lbrace);
-                else_stmt = std::make_unique<Statement>(parse_statement());
-                expect(Token::tok_rbrace);
-            }
+            else_stmt = std::make_unique<Statement>(parse_statement());
         }
         return IfStatement{
             .condition = std::move(condition),
             .then_branch = std::make_unique<Statement>(std::move(then_stmt)),
             .else_branch = std::move(else_stmt)};
-    } else {
+    } else if (current().token_type == Token::tok_lbrace) {
+        expect(Token::tok_lbrace);
+        Block block = parse_block();
+        expect(Token::tok_rbrace);
+        return CompoundStatement{ .block = std::move(block) };
+    } else{
         // here the case of <exp> ";"
         Expr expr = parse_expression(0);
         expect(Token::tok_semicolon);
@@ -313,6 +309,15 @@ BlockItem Parser::parse_block_item() {
     }
 }
 
+Block Parser::parse_block() {
+    Block block;
+    while (current().token_type != Token::tok_rbrace) {
+        BlockItem next_block_item = parse_block_item();
+        block.block_items.push_back(std::move(next_block_item));
+    }
+    return block;
+}
+
 Function Parser::parse_function() {
     expect(Token::tok_type);
 
@@ -327,15 +332,11 @@ Function Parser::parse_function() {
 
     expect(Token::tok_lbrace);
 
-    std::vector<BlockItem> func_body{};
+    Block function_block = parse_block();
 
-    while (current().token_type != Token::tok_rbrace) {
-        BlockItem next_block_item = parse_block_item();
-        func_body.push_back(std::move(next_block_item));
-    }
     expect(Token::tok_rbrace);
 
-    return Function{ .function_name = ident, .body = std::move(func_body) };
+    return Function{ .function_name = ident, .body = std::move(function_block) };
 }
 
 Program Parser::parse_program() {
