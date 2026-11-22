@@ -84,6 +84,7 @@ class TackyGenerator {
         tacky::Value emit_expression(const parser::Expr& expr, std::vector<Instruction>& instructions);
         void emit_statement(const parser::Statement& stmt, std::vector<Instruction>& instructions);
         void emit_declaration(const parser::Declaration& decl, std::vector<Instruction>& instructions);
+        void emit_block(const parser::Block& block, std::vector<Instruction>& instructions);
         FunctionDefinition emit_func(const parser::Function& func_def);
     public:
         TackyProgram emit_tacky(const parser::Program& program);

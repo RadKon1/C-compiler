@@ -152,6 +152,9 @@ void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<I
             instructions.push_back(Label{ .id = else_label });
             emit_statement(*if_stmt.else_branch, instructions);
             instructions.push_back(Label{ .id = end_label });
+        },
+        [&](const parser::CompoundStatement& comp_stmt) {
+            emit_block(comp_stmt.block, instructions);
         }
     }, stmt);
 }
@@ -161,9 +164,9 @@ void TackyGenerator::emit_declaration(const parser::Declaration& decl, std::vect
         instructions.push_back(Copy{ .src = init, .dst = Variable{decl.id} });
     }
 }
-FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
-    std::vector<Instruction> instructions{};
-    for (const auto& block_item : func_def.body) {
+
+void TackyGenerator::emit_block(const parser::Block& block, std::vector<Instruction>& instructions) {
+    for (const auto& block_item : block.block_items) {
         std::visit(overloaded{
             [&](const parser::Statement& stmt) {
                 emit_statement(stmt, instructions);
@@ -173,6 +176,10 @@ FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
             }
         }, block_item);
     }
+}
+FunctionDefinition TackyGenerator::emit_func(const parser::Function& func_def) {
+    std::vector<Instruction> instructions{};
+    emit_block(func_def.body, instructions);
     // here as suggested we add a ret 0 instruction to go with C standard for main instruction
     // this of course will be changed later on
     instructions.push_back(RetInstruction{ .val = IntConstant{0} });

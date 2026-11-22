@@ -11,11 +11,12 @@ Identifier make_unique_identifier(Identifier id) {
 }
 
 Declaration SemanticAnalyser::resolve_declaration(Declaration& decl) {
-    if (variable_map.contains(decl.id.val)) {
-        throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: Duplicate variable declaration");
+    if (variable_stack.back().contains(decl.id.val)) {
+        throw std::runtime_error("ERROR: SEMANTIC_ANALYSIS: Duplicate Variable Declaration");
     }
     Identifier unique_name = make_unique_identifier(decl.id);
-    variable_map.insert({decl.id.val, unique_name.val});
+    variable_stack.back().insert({decl.id.val, unique_name.val});
+
     if (decl.init != std::nullopt) {
         decl.init = resolve_expression(*decl.init);
     }
@@ -34,11 +35,11 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
             };
         },
         [this](VarExpr& var_expr) {
-            if (variable_map.contains(var_expr.id.val)) {
-                return VarExpr{ .id = Identifier{variable_map.at(var_expr.id.val)} };
-            } else {
-                throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: Undeclared variable!");
+            for (auto it = variable_stack.rbegin(); it != variable_stack.rend(); ++it) {
+                if (auto found = it->find(var_expr.id.val); found != it->end())
+                    return VarExpr{ .id = Identifier{ found->second }};
             }
+            throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: Undeclared variable!");
         },
         [](ConstIntLiteralExpr& expr) { return expr; },
         [this](UnaryExpr& un_expr) {
@@ -84,14 +85,17 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
                     ? std::make_unique<Statement>(resolve_statement(*if_stmt.else_branch))
                     : nullptr
             };
+        },
+        [this](CompoundStatement& comp_stmt) {
+            resolve_block(comp_stmt.block);
+            return std::move(comp_stmt);
         }
     }, stmt);
 }
 
-
-void SemanticAnalyser::AnalyseProgramSemantics(Program& program) {
-    temporary_variable_counter = 0;
-    for (auto& block_item : program.func_definition.body) {
+void SemanticAnalyser::resolve_block(parser::Block& block) {
+    variable_stack.emplace_back();
+    for (auto& block_item : block.block_items) {
         std::visit(overloaded{
             [this](Statement& statement) {
                 statement = resolve_statement(statement);
@@ -101,4 +105,10 @@ void SemanticAnalyser::AnalyseProgramSemantics(Program& program) {
             }
         }, block_item);
     }
+    variable_stack.pop_back();
+}
+
+void SemanticAnalyser::AnalyseProgramSemantics(Program& program) {
+    temporary_variable_counter = 0;
+    resolve_block(program.func_definition.body);
 }
