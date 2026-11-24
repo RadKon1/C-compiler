@@ -26,6 +26,16 @@ void Lexer::handle_identifier() {
         add_token(Token::tok_if, result);
     } else if (result == "else") {
         add_token(Token::tok_else, result);
+    } else if (result == "do") {
+        add_token(Token::tok_do, result);
+    } else if (result == "while") {
+        add_token(Token::tok_while, result);
+    } else if (result == "for") {
+        add_token(Token::tok_for, result);
+    } else if (result == "break") {
+        add_token(Token::tok_break, result);
+    } else if (result == "continue") {
+        add_token(Token::tok_continue, result);
     } else {
         add_token(Token::tok_identifier, result);
     }

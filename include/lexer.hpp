@@ -46,6 +46,13 @@ enum class Token {
     tok_else,
     tok_question_mark,
     tok_colon,
+
+    // keywords loops
+    tok_do,
+    tok_while,
+    tok_for,
+    tok_break,
+    tok_continue,
 };
 
 bool is_unary_token(Token token);
@@ -88,6 +95,11 @@ constexpr std::string_view to_string(Token token) noexcept {
         case Token::tok_else:              return "tok_else";
         case Token::tok_question_mark:     return "tok_question_mark";
         case Token::tok_colon:             return "tok_colon";
+        case Token::tok_do:                return "tok_do";
+        case Token::tok_while:             return "tok_while";
+        case Token::tok_for:               return "tok_for";
+        case Token::tok_break:             return "tok_break";
+        case Token::tok_continue:          return "tok_continue";
     }
     return "unknown_token";
 }
