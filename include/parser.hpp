@@ -93,8 +93,17 @@ struct ExpressionStatement;
 struct NullStatement;
 struct IfStatement;
 struct CompoundStatement;
+struct BreakStatement;
+struct ContinueStatement;
+struct WhileStatement;
+struct DoWhileStatement;
+struct ForStatement;
 
-using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement, IfStatement, CompoundStatement>;
+struct InitDecl;
+struct InitExpr;
+
+using Statement = std::variant<ReturnStatement, ExpressionStatement, NullStatement, IfStatement, CompoundStatement,
+BreakStatement, ContinueStatement, WhileStatement, DoWhileStatement, ForStatement>;
 
 struct ReturnStatement {
     Expr return_expr;
@@ -108,6 +117,30 @@ struct IfStatement {
     std::unique_ptr<Statement> then_branch;
     std::unique_ptr<Statement> else_branch;
 };
+struct BreakStatement {
+    Identifier label;
+};
+struct ContinueStatement {
+    Identifier label;
+};
+struct WhileStatement {
+    Expr condition;
+    std::unique_ptr<Statement> body;
+    Identifier label;
+};
+struct DoWhileStatement {
+    std::unique_ptr<Statement> body;
+    Expr condition;
+    Identifier label;
+};
+struct ForStatement {
+    std::unique_ptr<std::variant<InitDecl, InitExpr>> for_init;
+    std::optional<Expr> condition;
+    std::optional<Expr> post;
+    std::unique_ptr<Statement> body;
+    Identifier label;
+};
+
 
 struct Declaration {
     Identifier id;
@@ -128,6 +161,14 @@ struct CompoundStatement {
 struct Function {
     Identifier function_name;
     Block body;
+};
+
+
+struct InitDecl {
+    Declaration decl;
+};
+struct InitExpr {
+    std::optional<Expr> expr;
 };
 
 
@@ -155,6 +196,7 @@ class Parser {
         UnaryOp parse_unary_op();
         BinaryOp parse_binary_op();
         UnaryExpr parse_unary_expr();
+        std::variant<InitDecl, InitExpr> parse_for_init();
         Expr parse_expression(PrecedenceLevel min_precedence);
         Expr parse_factor();
         Statement parse_statement();

@@ -238,6 +238,23 @@ Expr Parser::parse_factor() {
     }
 }
 
+std::variant<InitDecl, InitExpr> Parser::parse_for_init() {
+    if (current().token_type == Token::tok_type) {
+        // handle InitDecl
+        Declaration dcl = parse_declaration();
+        return InitDecl{ .decl = std::move(dcl) };
+
+    } else {
+        // handle InitExpr
+        std::optional<Expr> expr;
+        if (current().token_type != Token::tok_semicolon) {
+            expr = parse_expression(0);
+        }
+        expect(Token::tok_semicolon);
+        return InitExpr{ .expr = std::move(expr) };
+    }
+}
+
 Statement Parser::parse_statement() {
     if (current().token_type == Token::tok_ret) {
         expect(Token::tok_ret);
@@ -273,7 +290,67 @@ Statement Parser::parse_statement() {
         Block block = parse_block();
         expect(Token::tok_rbrace);
         return CompoundStatement{ .block = std::move(block) };
-    } else{
+    } else if (current().token_type == Token::tok_break) {
+        expect(Token::tok_break);
+        auto id = Identifier{ .val = ""};
+        expect(Token::tok_semicolon);
+        return BreakStatement{.label = id};
+    } else if (current().token_type == Token::tok_continue) {
+        expect(Token::tok_continue);
+        auto id = Identifier{ .val = ""};
+        expect(Token::tok_semicolon);
+        return ContinueStatement{.label = id};
+    } else if (current().token_type == Token::tok_while) {
+        expect(Token::tok_while);
+        expect(Token::tok_lparen);
+        Expr cond = parse_expression(0);
+        expect(Token::tok_rparen);
+        Statement bd = parse_statement();
+        auto id = Identifier{ .val = ""};
+        return WhileStatement{
+            .condition = std::move(cond),
+            .body = std::make_unique<Statement>(std::move(bd)),
+            .label = id
+        };
+    } else if (current().token_type == Token::tok_do) {
+        expect(Token::tok_do);
+        Statement bd = parse_statement();
+        expect(Token::tok_while);
+        expect(Token::tok_lparen);
+        Expr cond = parse_expression(0);
+        expect(Token::tok_rparen);
+        auto id = Identifier{ .val = ""};
+        expect(Token::tok_semicolon);
+        return DoWhileStatement{
+            .body = std::make_unique<Statement>(std::move(bd)),
+            .condition = std::move(cond),
+            .label = id
+        };
+    } else if (current().token_type == Token::tok_for) {
+        expect(Token::tok_for);
+        expect(Token::tok_lparen);
+        /* this "eats" a semicolon on it's own */
+        auto for_init = parse_for_init();
+        std::optional<Expr> cond;
+        std::optional<Expr> post;
+        if (current().token_type != Token::tok_semicolon) {
+            cond = parse_expression(0);
+        }
+        expect(Token::tok_semicolon);
+        if (current().token_type != Token::tok_rparen) {
+            post = parse_expression(0);
+        }
+        expect(Token::tok_rparen);
+        Statement bd = parse_statement();
+        auto id = Identifier{ .val = ""};
+        return ForStatement{
+            .for_init = std::make_unique<std::variant<InitDecl, InitExpr>>(std::move(for_init)),
+            .condition = std::move(cond),
+            .post = std::move(post),
+            .body = std::make_unique<Statement>(std::move(bd)),
+            .label = id
+        };
+    } else {
         // here the case of <exp> ";"
         Expr expr = parse_expression(0);
         expect(Token::tok_semicolon);
