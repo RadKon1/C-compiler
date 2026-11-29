@@ -66,6 +66,24 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
 }
 
 
+std::variant<parser::InitDecl, parser::InitExpr> SemanticAnalyser::resolve_for_init(std::variant<parser::InitDecl, parser::InitExpr>& for_init) {
+    return std::visit<std::variant<parser::InitDecl, parser::InitExpr>>(overloaded{
+        [this](parser::InitDecl& init_decl) {
+            return InitDecl{ .decl = resolve_declaration(init_decl.decl) };
+        },
+        [this](parser::InitExpr& init_expr) {
+            return InitExpr{ .expr = resolve_optional_expr(std::move(init_expr.expr)) };
+        }
+    }, for_init);
+}
+
+std::optional<parser::Expr> SemanticAnalyser::resolve_optional_expr(std::optional<parser::Expr> expr) {
+    if (expr) {
+        return resolve_expression(*expr);
+    }
+    return expr;
+}
+
 Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
     return std::visit<Statement>(overloaded{
         [this](ReturnStatement& ret_stmt) {
@@ -89,6 +107,43 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
         [this](CompoundStatement& comp_stmt) {
             resolve_block(comp_stmt.block);
             return std::move(comp_stmt);
+        },
+        [](BreakStatement& brk_stmt) {
+            return brk_stmt;
+        },
+        [](ContinueStatement& cnt_stmt) {
+            return cnt_stmt;
+        },
+        [this](WhileStatement& wh_stmt) {
+            return WhileStatement{
+                .condition = resolve_expression(wh_stmt.condition),
+                .body = std::make_unique<Statement>(resolve_statement(*wh_stmt.body)),
+                .label = wh_stmt.label
+            };
+        },
+        [this](DoWhileStatement& do_wh_stmt) {
+            return DoWhileStatement{
+                .body = std::make_unique<Statement>(resolve_statement(*do_wh_stmt.body)),
+                .condition = resolve_expression(do_wh_stmt.condition),
+                .label = do_wh_stmt.label
+            };
+        },
+        [this](ForStatement& for_stmt) {
+            variable_stack.emplace_back();
+
+            auto init = resolve_for_init(*for_stmt.for_init);
+            auto cond = resolve_optional_expr(std::move(for_stmt.condition));
+            auto post = resolve_optional_expr(std::move(for_stmt.post));
+            Statement body = resolve_statement(*for_stmt.body);
+
+            variable_stack.pop_back();
+            return ForStatement{
+                .for_init = std::make_unique<std::variant<InitDecl, InitExpr>>(std::move(init)),
+                .condition = std::move(cond),
+                .post = std::move(post),
+                .body = std::make_unique<parser::Statement>(std::move(body)),
+                .label = for_stmt.label
+            };
         }
     }, stmt);
 }
