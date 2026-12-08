@@ -1,6 +1,7 @@
 #include "semantic_analysis.hpp"
 #include "parser.hpp"
 #include "overloaded.hpp"
+#include <cstddef>
 #include <stdexcept>
 #include <variant>
 
@@ -82,6 +83,74 @@ std::optional<parser::Expr> SemanticAnalyser::resolve_optional_expr(std::optiona
         return resolve_expression(*expr);
     }
     return expr;
+}
+
+Statement SemanticAnalyser::label_statement(parser::Statement& stmt, parser::Identifier* current_label) {
+    return std::visit<Statement>(overloaded{
+        [&](BreakStatement&) {
+            if (current_label == nullptr)
+                throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: break outside of loop");
+            return BreakStatement{ .label = *current_label };
+        },
+        [&](ContinueStatement& c_stmt) {
+            if (current_label == nullptr)
+                throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: continue outside of loop");
+            return ContinueStatement{ .label = *current_label };
+        },
+        [&](WhileStatement& wh_stmt) {
+            Identifier new_label = make_unique_identifier(Identifier{"while_loop"});
+            return WhileStatement{
+                .condition = std::move(wh_stmt.condition),
+                .body = std::make_unique<Statement>(label_statement(*wh_stmt.body, &new_label)),
+                .label = new_label
+            };
+        },
+
+        [this](DoWhileStatement& do_wh_stmt) {
+            Identifier new_label = make_unique_identifier(Identifier{"do_while_loop"});
+            return DoWhileStatement{
+                .body = std::make_unique<Statement>(label_statement(*do_wh_stmt.body, &new_label)),
+                .condition = std::move(do_wh_stmt.condition),
+                .label = new_label
+            };
+        },
+        [this](ForStatement& for_stmt) {
+             Identifier new_label = make_unique_identifier(Identifier{"for_loop"});
+             return ForStatement{
+                 .for_init = std::move(for_stmt.for_init),
+                 .condition = std::move(for_stmt.condition),
+                 .post = std::move(for_stmt.post),
+                 .body = std::make_unique<Statement>(label_statement(*for_stmt.body, &new_label)),
+                 .label = new_label
+             };
+        },
+        [](ReturnStatement& ret_stmt) {
+            return std::move(ret_stmt);
+        },
+        [](ExpressionStatement& expr_stmt) {
+            return std::move(expr_stmt);
+        },
+        [](NullStatement&) {
+            return NullStatement{};
+        },
+        [&](IfStatement& if_stmt) {
+            return IfStatement{
+                .condition = std::move(if_stmt.condition),
+                .then_branch = std::make_unique<Statement>(label_statement(*if_stmt.then_branch, current_label)),
+                .else_branch = if_stmt.else_branch
+                    ? std::make_unique<Statement>(label_statement(*if_stmt.else_branch, current_label))
+                    : nullptr
+            };
+        },
+        [&](CompoundStatement& comp_stmt) {
+            for (auto& block_item : comp_stmt.block.block_items) {
+                if (auto* inner_stmt = std::get_if<Statement>(&block_item)) {
+                    *inner_stmt = label_statement(*inner_stmt, current_label);
+                }
+            }
+            return std::move(comp_stmt);
+        }
+    }, stmt);
 }
 
 Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
@@ -166,4 +235,10 @@ void SemanticAnalyser::resolve_block(parser::Block& block) {
 void SemanticAnalyser::AnalyseProgramSemantics(Program& program) {
     temporary_variable_counter = 0;
     resolve_block(program.func_definition.body);
+
+    for (auto& item : program.func_definition.body.block_items) {
+        if (auto* s = std::get_if<Statement>(&item)) {
+            *s = label_statement(*s, nullptr);
+        }
+    }
 }
