@@ -120,6 +120,8 @@ Value TackyGenerator::emit_expression(const parser::Expr& expr, std::vector<Inst
     }, expr);
 }
 
+static parser::Identifier break_label(const parser::Identifier& l)    { return {"break_" + l.val}; }
+static parser::Identifier continue_label(const parser::Identifier& l) { return {"continue_" + l.val}; }
 
 void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<Instruction>& instructions) {
     std::visit(overloaded{
@@ -155,8 +157,71 @@ void TackyGenerator::emit_statement(const parser::Statement& stmt, std::vector<I
         },
         [&](const parser::CompoundStatement& comp_stmt) {
             emit_block(comp_stmt.block, instructions);
+        },
+        [&](const parser::BreakStatement& break_stmt) {
+            instructions.push_back(Jump{ .target = break_label(break_stmt.label) });
+        },
+        [&](const parser::ContinueStatement& continue_stmt) {
+            instructions.push_back(Jump{ .target = continue_label(continue_stmt.label) });
+        },
+        [&](const parser::WhileStatement& while_stmt) {
+            instructions.push_back(Label{ .id = continue_label(while_stmt.label)});
+            Value v = emit_expression(while_stmt.condition, instructions);
+            instructions.push_back(JumpIfZero{ .condition = v, .target = break_label(while_stmt.label)});
+            emit_statement(*while_stmt.body, instructions);
+            instructions.push_back(Jump{ .target = continue_label(while_stmt.label)});
+            instructions.push_back(Label{ .id = break_label(while_stmt.label) });
+        },
+        [&](const parser::DoWhileStatement& do_while_stmt) {
+            auto start = parser::Identifier{"do_while_start" + std::to_string(label_counter++)};
+            instructions.push_back(Label{ .id = start });
+            emit_statement(*do_while_stmt.body, instructions);
+            instructions.push_back(Label{ .id = continue_label(do_while_stmt.label) });
+            Value v = emit_expression(do_while_stmt.condition, instructions);
+            instructions.push_back(JumpIfNotZero{ .condition = v, .target = start });
+            instructions.push_back(Label{ .id = break_label(do_while_stmt.label) });
+        },
+        [&](const parser::ForStatement& for_stmt) {
+            // here firstly emit for init
+            auto start_label = parser::Identifier{"for_start" + std::to_string(label_counter++)};
+
+            if (for_stmt.for_init) {
+                emit_for_init(*for_stmt.for_init, instructions);
+            }
+            instructions.push_back(Label{ .id = start_label });
+
+            if (for_stmt.condition) {
+                Value v = emit_expression(*for_stmt.condition, instructions);
+                instructions.push_back(JumpIfZero{.condition = v, .target = break_label(for_stmt.label)});
+            } else {
+                // purposefully to see that it's 1
+                instructions.push_back(JumpIfZero{.condition = IntConstant{ .val = 1 }, .target = break_label(for_stmt.label)});
+            }
+
+            emit_statement(*for_stmt.body, instructions);
+            instructions.push_back(Label{ .id = continue_label(for_stmt.label)});
+
+            if (for_stmt.post) {
+                emit_expression(*for_stmt.post, instructions);
+            }
+
+            instructions.push_back(Jump{ .target = start_label });
+            instructions.push_back(Label{ .id = break_label(for_stmt.label) });
         }
     }, stmt);
+}
+
+
+void TackyGenerator::emit_for_init(const std::variant<parser::InitDecl, parser::InitExpr> &for_init, std::vector<Instruction>& instructions) {
+    if (std::holds_alternative<parser::InitDecl>(for_init)) {
+        auto& init_decl = std::get<parser::InitDecl>(for_init);
+        emit_declaration(init_decl.decl, instructions);
+    } else {
+        auto& init_expr = std::get<parser::InitExpr>(for_init);
+        if (init_expr.expr) {
+            emit_expression(*init_expr.expr, instructions);
+        }
+    }
 }
 void TackyGenerator::emit_declaration(const parser::Declaration& decl, std::vector<Instruction>& instructions) {
     if (decl.init != std::nullopt) {
