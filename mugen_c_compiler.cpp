@@ -23,6 +23,7 @@ enum class CompilationStep {
     Semantic_analysis,
     Tacky,
     Codegen,
+    Object_file,
 };
 
 int main(int argc, char *argv[]) {
@@ -49,6 +50,8 @@ int main(int argc, char *argv[]) {
             compilation_step = CompilationStep::Codegen;
         } else if (arg == "--tacky") {
             compilation_step = CompilationStep::Tacky;
+        } else if (arg == "-c") {
+            compilation_step = CompilationStep::Object_file;
         }
         else if (arg == "-o") {
             if (i + 1 < argc) {
@@ -156,11 +159,15 @@ int main(int argc, char *argv[]) {
     asm_file.close();
 
 
-    // codegen
-
-
-    system_command = "gcc -arch x86_64 " + assembly_file + " -o " + output_file;
+    if (compilation_step == CompilationStep::Object_file) {
+        std::string obj = output_file != "default_output_file"
+            ? output_file
+            : input_file.substr(0, input_file.rfind('.')) + ".o";
+        system_command = "gcc -arch x86_64 -c " + assembly_file + " -o " + obj;
+    } else {
+        system_command = "gcc -arch x86_64 " + assembly_file + " -o " + output_file;
+    }
     status = std::system(system_command.c_str());
 
-    return 0;
+    return status == 0 ? 0 : 1;
 }

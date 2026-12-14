@@ -69,6 +69,8 @@ std::vector<TokenData> Lexer::lex() {
             case '~':
                 add_token(Token::tok_tilde, "~");
                 break;
+            case ',':
+                add_token(Token::tok_comma, ",");
             case '&':
                 if (*(current_tok + 1) == '&') {
                     add_token(Token::tok_double_ampersand, "&&");
