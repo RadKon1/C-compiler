@@ -1,7 +1,6 @@
 #include <cstddef>
 #include <iostream>
 #include "parser.hpp"
-#include "lexer.hpp"
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -221,11 +220,37 @@ Expr Parser::parse_expression(PrecedenceLevel min_precedence) {
     return left;
 }
 
+std::vector<Expr> Parser::parse_argument_list() {
+    std::vector<Expr> arg_list;
+
+    if (current().token_type == Token::tok_rparen) {
+        return arg_list;
+    }
+
+    Expr expr = parse_expression(0);
+    arg_list.push_back(std::move(expr));
+    while (current().token_type == Token::tok_comma) {
+        expect(Token::tok_comma);
+        Expr expr = parse_expression(0);
+        arg_list.push_back(std::move(expr));
+    }
+    return arg_list;
+}
+
 Expr Parser::parse_factor() {
     if (current().token_type == Token::tok_constant) {
         return parse_int_expr();
     } else if (current().token_type == Token::tok_identifier) {
-        return VarExpr{ .id = parse_identifier() };
+        Identifier id = parse_identifier();
+        if (current().token_type == Token::tok_lparen) {
+            expect(Token::tok_lparen);
+            std::vector<Expr> arg_list = parse_argument_list();
+            expect(Token::tok_rparen);
+            return FunctionCall{ .name = id, .args = std::move(arg_list) };
+        } else {
+            return VarExpr{ .id = id };
+        }
+
     } else if (is_unary_token(current().token_type)) {
         return parse_unary_expr();
     } else if (current().token_type == Token::tok_lparen) {
@@ -241,18 +266,22 @@ Expr Parser::parse_factor() {
 std::variant<InitDecl, InitExpr> Parser::parse_for_init() {
     if (current().token_type == Token::tok_type) {
         // handle InitDecl
-        Declaration dcl = parse_declaration();
+        VarDeclaration dcl = std::get<VarDeclaration>(std::move(parse_declaration()));
         return InitDecl{ .decl = std::move(dcl) };
 
     } else {
         // handle InitExpr
-        std::optional<Expr> expr;
-        if (current().token_type != Token::tok_semicolon) {
-            expr = parse_expression(0);
-        }
+        auto expr = parse_optional_expression(Token::tok_semicolon);
         expect(Token::tok_semicolon);
         return InitExpr{ .expr = std::move(expr) };
     }
+}
+
+std::optional<Expr> Parser::parse_optional_expression(Token terminator) {
+    if (current().token_type == terminator) {
+        return std::nullopt;
+    }
+    return parse_expression(0);
 }
 
 Statement Parser::parse_statement() {
@@ -331,15 +360,9 @@ Statement Parser::parse_statement() {
         expect(Token::tok_lparen);
         /* this "eats" a semicolon on it's own */
         auto for_init = parse_for_init();
-        std::optional<Expr> cond;
-        std::optional<Expr> post;
-        if (current().token_type != Token::tok_semicolon) {
-            cond = parse_expression(0);
-        }
+        auto cond = parse_optional_expression(Token::tok_semicolon);
         expect(Token::tok_semicolon);
-        if (current().token_type != Token::tok_rparen) {
-            post = parse_expression(0);
-        }
+        auto post = parse_optional_expression(Token::tok_rparen);
         expect(Token::tok_rparen);
         Statement bd = parse_statement();
         auto id = Identifier{ .val = ""};
@@ -359,18 +382,54 @@ Statement Parser::parse_statement() {
 
 }
 
+
+std::vector<Identifier> Parser::parse_func_param_list() {
+    std::vector<Identifier> params;
+    if (current().val == "void") {
+        expect(Token::tok_type);
+    } else {
+        expect(Token::tok_type);
+        Identifier id = parse_identifier();
+        params.push_back(id);
+        while (current().token_type == Token::tok_semicolon) {
+            expect(Token::tok_comma);
+            expect(Token::tok_type);
+            Identifier id = parse_identifier();
+            params.push_back(id);
+        }
+    }
+    return params;
+}
+
 Declaration Parser::parse_declaration() {
     expect(Token::tok_type);
     Identifier ident = parse_identifier();
 
-    std::optional<Expr> init;
-    if (current().token_type == Token::tok_assign) {
-        expect(Token::tok_assign);
-        init = parse_expression(0);
-    }
-    expect(Token::tok_semicolon);
+    if (current().token_type == Token::tok_lparen) {
+        expect(Token::tok_lparen);
+        std::vector<Identifier> func_params = parse_func_param_list();
+         expect(Token::tok_rparen);
 
-    return Declaration{ .id = ident, .init = std::move(init) };
+         std::optional<Block> opt_body = std::nullopt;
+         if (current().token_type == Token::tok_lbrace) {
+            expect(Token::tok_lbrace);
+            opt_body = parse_block();
+            expect(Token::tok_rbrace);
+         } else {
+             expect(Token::tok_semicolon);
+         }
+        return FuncDeclaration{ .name = ident, .params = std::move(func_params), .body = std::move(opt_body) };
+    } else {
+        std::optional<Expr> init;
+        if (current().token_type == Token::tok_assign) {
+            expect(Token::tok_assign);
+            init = parse_expression(0);
+        }
+        expect(Token::tok_semicolon);
+        return VarDeclaration{ .name = ident, .init = std::move(init)};
+    }
+
+
 }
 
 Identifier Parser::parse_identifier() {
@@ -395,33 +454,44 @@ Block Parser::parse_block() {
     return block;
 }
 
-Function Parser::parse_function() {
+FuncDeclaration Parser::parse_function() {
     expect(Token::tok_type);
 
     Identifier ident = parse_identifier();
 
+    std::vector<Identifier> params;
+
     expect(Token::tok_lparen);
 
-    // here normally it would be arguments but for now only void
+    // here we do the whoel thing with collecting parameters
+    // TODO
+
     expect(Token::tok_type);
 
     expect(Token::tok_rparen);
 
-    expect(Token::tok_lbrace);
+    std::optional<Block> function_block = std::nullopt;
+    if (current().token_type == Token::tok_lbrace) {
+        expect(Token::tok_lbrace);
 
-    Block function_block = parse_block();
+        Block function_block = parse_block();
 
-    expect(Token::tok_rbrace);
+        expect(Token::tok_rbrace);
+    }
 
-    return Function{ .function_name = ident, .body = std::move(function_block) };
+    return FuncDeclaration{ .name = ident, .params = params, .body = function_block};
+
 }
 
 Program Parser::parse_program() {
-    Function func = parse_function();
-
-    if (cursor != m_tokens.size()) {
-        throw std::runtime_error("Syntax error: unexpected tokens after end of function, starting at '" +
-                                 m_tokens[cursor].val + "'");
+    std::vector<FuncDeclaration> functions;
+    while (cursor < m_tokens.size()) {
+        Declaration decl = parse_declaration();
+        if (std::holds_alternative<FuncDeclaration>(decl)) {
+            functions.push_back(std::get<FuncDeclaration>(decl));
+        } else {
+            throw std::runtime_error("No global variables in this compiler yet!!!");
+        }
     }
-    return Program { .func_definition = std::move(func) };
+    return Program { .function_declaration = std::move(functions) };
 }

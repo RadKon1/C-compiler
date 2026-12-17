@@ -50,10 +50,16 @@ struct BinaryExpr;
 struct VarExpr;
 struct AssignmentExpr;
 struct ConditionalExpr;
+struct FunctionCall;
 
 
 using Expr = std::variant<ConstIntLiteralExpr, UnaryExpr, BinaryExpr,
-VarExpr, AssignmentExpr, ConditionalExpr>;
+VarExpr, AssignmentExpr, ConditionalExpr, FunctionCall>;
+
+struct FunctionCall {
+    Identifier name;
+    std::vector<Expr> args;
+};
 
 struct ConstIntLiteralExpr {
     int val;
@@ -142,11 +148,13 @@ struct ForStatement {
 };
 
 
-struct Declaration {
-    Identifier id;
+struct VarDeclaration {
+    Identifier name;
     std::optional<Expr> init;
 };
+struct FuncDeclaration;
 
+using Declaration = std::variant<VarDeclaration, FuncDeclaration>;
 
 using BlockItem = std::variant<Statement, Declaration>;
 
@@ -158,14 +166,15 @@ struct CompoundStatement {
     Block block;
 };
 
-struct Function {
-    Identifier function_name;
-    Block body;
+struct FuncDeclaration {
+    Identifier name;
+    std::vector<Identifier> params;
+    std::optional<Block> body;
 };
 
 
 struct InitDecl {
-    Declaration decl;
+    VarDeclaration decl;
 };
 struct InitExpr {
     std::optional<Expr> expr;
@@ -175,11 +184,8 @@ struct InitExpr {
 
 
 struct Program {
-    Function func_definition;
+    std::vector<FuncDeclaration> function_declaration;
 };
-
-
-// now we will write a recursive descent parser (RDP)
 
 
 class Parser {
@@ -198,13 +204,16 @@ class Parser {
         UnaryExpr parse_unary_expr();
         std::variant<InitDecl, InitExpr> parse_for_init();
         Expr parse_expression(PrecedenceLevel min_precedence);
+        std::optional<Expr> parse_optional_expression(Token terminator);
+        std::vector<Identifier> parse_func_param_list();
+        std::vector<Expr> parse_argument_list();
         Expr parse_factor();
         Statement parse_statement();
         Declaration parse_declaration();
         Identifier parse_identifier();
         BlockItem parse_block_item();
         Block parse_block();
-        Function parse_function();
+        FuncDeclaration parse_function();
     public:
         explicit Parser(const std::vector<TokenData>& tokens) : m_tokens(tokens) {}
         Program parse_program();
