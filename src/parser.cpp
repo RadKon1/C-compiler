@@ -479,7 +479,7 @@ FuncDeclaration Parser::parse_function() {
         expect(Token::tok_rbrace);
     }
 
-    return FuncDeclaration{ .name = ident, .params = params, .body = function_block};
+    return FuncDeclaration{ .name = ident, .params = params, .body = std::move(function_block)};
 
 }
 
@@ -488,7 +488,7 @@ Program Parser::parse_program() {
     while (cursor < m_tokens.size()) {
         Declaration decl = parse_declaration();
         if (std::holds_alternative<FuncDeclaration>(decl)) {
-            functions.push_back(std::get<FuncDeclaration>(decl));
+            functions.push_back(std::get<FuncDeclaration>(std::move(decl)));
         } else {
             throw std::runtime_error("No global variables in this compiler yet!!!");
         }
