@@ -2,6 +2,7 @@
 #include "parser.hpp"
 #include "overloaded.hpp"
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <variant>
 
@@ -11,18 +12,6 @@ Identifier make_unique_identifier(Identifier id) {
     return Identifier{ .val = id.val + "." + std::to_string(temporary_variable_counter++) };
 }
 
-Declaration SemanticAnalyser::resolve_declaration(Declaration& decl) {
-    if (variable_stack.back().contains(decl.id.val)) {
-        throw std::runtime_error("ERROR: SEMANTIC_ANALYSIS: Duplicate Variable Declaration");
-    }
-    Identifier unique_name = make_unique_identifier(decl.id);
-    variable_stack.back().insert({decl.id.val, unique_name.val});
-
-    if (decl.init != std::nullopt) {
-        decl.init = resolve_expression(*decl.init);
-    }
-    return Declaration{ .id = unique_name, .init = std::move(decl.init) };
-}
 
 Expr SemanticAnalyser::resolve_expression(Expr& expr) {
     return std::visit<Expr>(overloaded{
@@ -36,9 +25,9 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
             };
         },
         [this](VarExpr& var_expr) {
-            for (auto it = variable_stack.rbegin(); it != variable_stack.rend(); ++it) {
+            for (auto it = declaration_stack.rbegin(); it != declaration_stack.rend(); ++it) {
                 if (auto found = it->find(var_expr.id.val); found != it->end())
-                    return VarExpr{ .id = Identifier{ found->second }};
+                    return VarExpr{ .id = Identifier{ found->second.name }};
             }
             throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: Undeclared variable!");
         },
@@ -62,6 +51,19 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
                 .left = std::make_unique<Expr>(resolve_expression(*cond_expr.left)),
                 .right = std::make_unique<Expr>(resolve_expression(*cond_expr.right))
             };
+        },
+        [this](FunctionCall& func_call) {
+            for (auto it = declaration_stack.rbegin(); it != declaration_stack.rend(); ++it) {
+                if (auto found = it->find(func_call.name.val); found != it->end()) {
+                    Identifier new_name = Identifier{ .val = found->second.name };
+                    std::vector<Expr> new_args;
+                    for (auto& arg : func_call.args) {
+                        new_args.push_back(resolve_expression(arg));
+                    }
+                    return FunctionCall{ .name = new_name, .args = std::move(new_args) };
+                }
+            }
+            throw std::runtime_error("Undeclared function!");
         }
     }, expr);
 }
@@ -70,7 +72,7 @@ Expr SemanticAnalyser::resolve_expression(Expr& expr) {
 std::variant<parser::InitDecl, parser::InitExpr> SemanticAnalyser::resolve_for_init(std::variant<parser::InitDecl, parser::InitExpr>& for_init) {
     return std::visit<std::variant<parser::InitDecl, parser::InitExpr>>(overloaded{
         [this](parser::InitDecl& init_decl) {
-            return InitDecl{ .decl = resolve_declaration(init_decl.decl) };
+            return InitDecl{ .decl = resolve_variable_declaration(init_decl.decl) };
         },
         [this](parser::InitExpr& init_expr) {
             return InitExpr{ .expr = resolve_optional_expr(std::move(init_expr.expr)) };
@@ -174,7 +176,9 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
             };
         },
         [this](CompoundStatement& comp_stmt) {
+            declaration_stack.emplace_back();
             resolve_block(comp_stmt.block);
+            declaration_stack.pop_back();
             return std::move(comp_stmt);
         },
         [](BreakStatement& brk_stmt) {
@@ -198,14 +202,14 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
             };
         },
         [this](ForStatement& for_stmt) {
-            variable_stack.emplace_back();
+            declaration_stack.emplace_back();
 
             auto init = resolve_for_init(*for_stmt.for_init);
             auto cond = resolve_optional_expr(std::move(for_stmt.condition));
             auto post = resolve_optional_expr(std::move(for_stmt.post));
             Statement body = resolve_statement(*for_stmt.body);
 
-            variable_stack.pop_back();
+            declaration_stack.pop_back();
             return ForStatement{
                 .for_init = std::make_unique<std::variant<InitDecl, InitExpr>>(std::move(init)),
                 .condition = std::move(cond),
@@ -218,27 +222,92 @@ Statement SemanticAnalyser::resolve_statement(Statement& stmt) {
 }
 
 void SemanticAnalyser::resolve_block(parser::Block& block) {
-    variable_stack.emplace_back();
     for (auto& block_item : block.block_items) {
         std::visit(overloaded{
             [this](Statement& statement) {
                 statement = resolve_statement(statement);
             },
             [this](Declaration& decl) {
-                decl = resolve_declaration(decl);
+                if (std::holds_alternative<VarDeclaration>(decl)) {
+                    auto& var_decl = std::get<VarDeclaration>(decl);
+                    // TODO needs to be changed to probably return sth also
+                    decl = resolve_variable_declaration(var_decl);
+                } else {
+                    auto& func_decl = std::get<FuncDeclaration>(decl);
+                    if (func_decl.body) throw std::runtime_error("ERROR: SEMANTIC_ANALYSIS: Function body inside a declaration ?");
+                    decl = resolve_function_declaration(func_decl);
+                }
             }
         }, block_item);
     }
-    variable_stack.pop_back();
+}
+
+Identifier SemanticAnalyser::resolve_param(Identifier& param) {
+    if (declaration_stack.back().contains(param.val)) {
+        throw std::runtime_error("ERROR: SEMANTIC_ANALYSIS: Duplicate Parameter Declaration");
+    }
+    Identifier new_name = make_unique_identifier(param);
+    declaration_stack.back().insert({param.val, MapEntry{ .name = new_name.val, .has_linkeage = false}});
+    return new_name;
+}
+
+VarDeclaration SemanticAnalyser::resolve_variable_declaration(VarDeclaration& var_decl) {
+    if (declaration_stack.back().contains(var_decl.name.val)) {
+        throw std::runtime_error("ERROR: SEMANTIC_ANALYSIS: Duplicate Variable Declaration");
+    }
+    Identifier unique_name = make_unique_identifier(var_decl.name);
+    declaration_stack.back().insert({var_decl.name.val, MapEntry{ .name = unique_name.val, .has_linkeage = false }});
+
+    if (var_decl.init != std::nullopt) {
+        var_decl.init = resolve_expression(*var_decl.init);
+    }
+    return VarDeclaration{ .name = unique_name, .init = std::move(var_decl.init) };
+}
+
+FuncDeclaration SemanticAnalyser::resolve_function_declaration(FuncDeclaration& func_decl) {
+    // TODO it either returns a value or changes the existing object
+    if (declaration_stack.back().contains(func_decl.name.val)) {
+        MapEntry& entry = declaration_stack.back().at(func_decl.name.val);
+        if (!entry.has_linkeage) {
+            throw std::runtime_error("ERROR: SEMANTIC ANALYSIS: function declaration with same name as variable");
+        }
+
+    }
+    declaration_stack.back().insert({func_decl.name.val, MapEntry{func_decl.name.val, true}});
+
+    // new scope
+    declaration_stack.emplace_back();
+
+    std::vector<Identifier> new_params;
+    for (auto& param : func_decl.params) {
+        new_params.push_back(resolve_param(param));
+
+    }
+
+    std::optional<Block> new_body = std::nullopt;
+    if (func_decl.body) {
+        // TODO - change resolve_block to return a changed block
+        resolve_block(*func_decl.body);
+        new_body = std::move(func_decl.body);
+    }
+    declaration_stack.pop_back();
+    return FuncDeclaration{ .name = func_decl.name, .params = new_params, .body = std::move(new_body) };
 }
 
 void SemanticAnalyser::AnalyseProgramSemantics(Program& program) {
     temporary_variable_counter = 0;
-    resolve_block(program.func_definition.body);
+    declaration_stack.emplace_back();
+    for (auto& decl : program.function_declaration) {
+        decl = resolve_function_declaration(decl);
+    }
 
-    for (auto& item : program.func_definition.body.block_items) {
-        if (auto* s = std::get_if<Statement>(&item)) {
-            *s = label_statement(*s, nullptr);
+    for (auto& item : program.function_declaration) {
+        if (item.body) {
+            for (auto& block_item : item.body->block_items) {
+                if (auto* s = std::get_if<Statement>(&block_item)) {
+                    *s = label_statement(*s, nullptr);
+                }
+            }
         }
     }
 }
